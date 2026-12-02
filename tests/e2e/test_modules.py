@@ -140,6 +140,15 @@ def test_part_hooks_run_only_when_the_part_matches(env):
     assert (env.home / ".cache/cuda/marker").exists()
 
 
+def test_an_os_hook_replaces_the_common_hook(env):
+    env.module("m", {"f": "1"})
+    env.write(env.repo / "modules/m/_hook.py", hook("common"))
+    env.write(env.repo / "modules/m/_linux/_hook.py", hook("linux"))
+    env.use("m")
+    env.apply()
+    assert (env.home / ".cache/linux/marker").exists() and not (env.home / ".cache/common").exists()
+
+
 def test_a_module_without_module_toml_mirrors_home(env):
     env.use("plain")
     env.apply()

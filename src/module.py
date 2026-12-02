@@ -23,7 +23,7 @@ class Module:
     path: Path
     meta: dict
     files: dict[str, tuple[Path, str]] = field(default_factory=dict)  # rel path -> (source, part)
-    hooks: list[str] = field(default_factory=list)  # keys: "<module>" or "<module>/<part dir>"
+    hooks: list[str] = field(default_factory=list)  # at most one: "<module>" or "<module>/<part dir>" (the last matching hook wins)
 
     @property
     def root(self) -> Path:
@@ -57,7 +57,7 @@ def load_module(cfg: Config, name: str, facts: Facts) -> Module:
     meta = {**meta, **meta.get("os", {}).get(current_os(), {})}
     mod = Module(name, path, meta)
     if (path / HOOK).is_file():
-        mod.hooks.append(name)
+        mod.hooks = [name]
     parts = [OS_PARTS.get(current_os(), "")]
     for part in meta.get("part", []):
         when = part.get("when", {})
@@ -68,7 +68,7 @@ def load_module(cfg: Config, name: str, facts: Facts) -> Module:
         if part and (path / part).is_dir():
             _walk(path / part, part, mod.files, False, [])
             if (path / part / HOOK).is_file():
-                mod.hooks.append(f"{name}/{part}")
+                mod.hooks = [f"{name}/{part}"]  # like files, a later hook replaces the earlier one
     return mod
 
 

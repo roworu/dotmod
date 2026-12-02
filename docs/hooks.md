@@ -19,6 +19,10 @@ def uninstall() -> None:
         PLUGINS.parent.rmdir()
 ```
 
+Hooks layer like files: a module runs one hook, the last that applies (common, then `_<os>/`, then
+matching part dirs). An `_<os>/_hook.py` replaces the common one on that os; it doesn't run in
+addition, so it must do the whole job.
+
 `uninstall()` takes away exactly what `install()` put in place, only `$HOME` and user config, never `sudo`.
 A hook re-runs only when its source or facts change, and undo uses the source that was installed.
 dotmod checks that the two mirror each other:

@@ -26,6 +26,7 @@ One module per app, not per os. Three tools, cheapest first:
 1. os overrides in `module.toml`.
 2. `_linux/`, `_macos/`, `_windows/` parts: files added on that os only, replacing a common
    file with the same path. Pair with the app's own include mechanism.
+   A `_hook.py` there replaces the common one the same way (see [hooks](hooks.md)).
 3. inline condition blocks, for small differences in a file that can't include.
 
 ```toml
