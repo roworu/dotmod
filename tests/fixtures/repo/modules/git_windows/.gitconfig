@@ -1,0 +1,6 @@
+[user]
+	name = Test User
+[includeIf "gitdir/i:{{WORK_DIR}}/"]
+	path = ~/.config/git/work
+[core]
+	autocrlf = false

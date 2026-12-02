@@ -1,0 +1,61 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/e2e/run.sh
+
+  build:
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-latest, name: dotmod-linux-x86_64, ext: '', sep: ':'}
+          - {os: macos-latest, name: dotmod-macos-arm64, ext: '', sep: ':'}
+          - {os: windows-latest, name: dotmod-windows-x86_64.exe, ext: .exe, sep: ';'}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/age/go.mod
+      - run: pip install . pyinstaller
+      - name: build
+        shell: bash
+        run: |
+          echo "from dotmod.cli import main; main()" > entry.py
+          (cd tools/age && go build -o ../../age-bin/ filippo.io/age/cmd/age filippo.io/age/cmd/age-keygen)
+          pyinstaller --onefile --name dotmod \
+            --add-binary "age-bin/age${{ matrix.ext }}${{ matrix.sep }}bin" \
+            --add-binary "age-bin/age-keygen${{ matrix.ext }}${{ matrix.sep }}bin" entry.py
+          mkdir out
+          cp dist/dotmod* "out/${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
