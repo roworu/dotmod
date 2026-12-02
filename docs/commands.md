@@ -1,0 +1,264 @@
+# commands
+
+In the order you'd use them.
+
+Every command exits 0 on success and non-zero on failure (`!!! <reason>` on stderr), so it can be
+scripted; `status` exits 1 on drift.
+
+Global flags: `--repo PATH` (default: nearest `dotmod.toml` upwards), `--profile NAME`.
+Everything put into `$HOME` is recorded in `~/.local/state/dotmod` (`%LOCALAPPDATA%\dotmod` on
+windows) so removal takes away exactly that; a foreign file is never overwritten; edited copies are
+detected, not clobbered; no state lives in the repo.
+
+## init
+
+Scaffold a dotfiles repo: `dotmod.toml`, an example module and a post-quantum age key. The key
+passphrase is printed once, save it. In a git repo it also adds `*.age diff=age` to
+`.gitattributes` and a local `diff.age.textconv`.
+
+```
+dotmod init ~/dotfiles
+```
+
+```
+passphrase: E6lWGaYR5BsBLcpWxTobBMhH
+store it in your password manager: it's the only way back if this machine is lost
+initialized /home/you/dotfiles
+```
+
+## new
+
+Scaffold `modules/<name>/` with a `module.toml`; `--hook` adds a `_hook.py` template.
+
+```
+dotmod new zsh
+dotmod new zsh --hook
+```
+
+```
+>>> created module zsh at /home/you/dotfiles/modules/zsh
+```
+
+Creates `modules/zsh/module.toml` (and `_hook.py` with `--hook`).
+
+## enable / disable
+
+Add or remove a module in the current profile.
+
+```
+dotmod enable zsh
+dotmod --profile workstation enable alacritty
+dotmod disable zsh
+```
+
+```
+>>> enabled zsh in profile default
+>>> enabled alacritty in profile workstation
+>>> disabled zsh in profile default
+```
+
+Edits `modules = [...]` in `dotmod.toml`.
+
+## plan
+
+Show what `apply` would change (files, which part a file came from, lint warnings, sandbox
+previews of hooks) without touching anything. `--fact NAME=VALUE` sets a fact for this run.
+
+```
+dotmod plan
+dotmod plan --fact gpu=cuda
+```
+
+```
++link    /home/you/.config/example/config
+~render  /home/you/.ssh/config
+-remove  /home/you/.config/old/config
+hook     zsh install
+    warning: zsh: install() writes ~/.config/zsh but uninstall() never mentions it
+```
+
+`+link` new symlink, `~render` rendered or decrypted copy, `-remove` no longer wanted. A file that
+exists and isn't ours is reported as `!conflict <path> already exists and is not managed by dotmod`.
+
+## apply
+
+Incremental: asks first, then undoes stale hooks, links files, installs changed hooks (last, so a
+failing hook can't skip linking). Refuses to overwrite a file dotmod doesn't manage.
+
+```
+dotmod apply
+dotmod apply --yes             # no prompt
+dotmod apply --fact gpu=cuda
+```
+
+The plan, then the prompt, then progress:
+
+```
++link    /home/you/.config/example/config
+hook     zsh install
+Apply? [y/N] y
+>>> Running zsh hook...
+>>> Done!
+```
+
+Nothing to change prints `>>> Nothing to do`.
+
+## status
+
+Report drift: missing/broken/replaced links and edited copies. Exits 1 if anything drifted.
+
+```
+dotmod status
+```
+
+```
+clean
+```
+
+or, with exit code 1, one line per drifted path:
+
+```
+missing  /home/you/.config/example/config
+replaced /home/you/.zshrc (now a regular file)
+changed  /home/you/.gitconfig (points elsewhere)
+broken   /home/you/.vimrc (target is gone)
+edited   /home/you/.ssh/config
+```
+
+## facts
+
+Set a fact for this machine (stored in `<state dir>/facts.toml`), see
+[facts and conditions](modules.md#facts-and-conditions).
+
+```
+dotmod facts set gpu none
+```
+
+```
+>>> set fact gpu=none
+```
+
+Writes `"gpu" = "none"` to `<state dir>/facts.toml`.
+
+## hook
+
+Run one module's hook by hand: `install`, `uninstall`, or `check` (install then uninstall over an
+empty temporary home, which must end up empty), see [hooks](hooks.md).
+
+```
+dotmod hook zsh install
+dotmod hook zsh check
+```
+
+```
+check zsh
+install   created  /tmp/tmp.x/home/.config
+install   created  /tmp/tmp.x/home/.config/zsh
+install   created  /tmp/tmp.x/home/.config/zsh/marker
+uninstall removed  /tmp/tmp.x/home/.config
+uninstall removed  /tmp/tmp.x/home/.config/zsh
+uninstall removed  /tmp/tmp.x/home/.config/zsh/marker
+```
+
+A path still there after `uninstall()` is reported as
+`!! leftover: <path> created by install(), still there after uninstall()` and the exit code is 1.
+`install` / `uninstall` print `>>> Running zsh hook...` / `>>> Undoing zsh hook...`.
+
+## doctor
+
+Check the age binary, required tools, sandbox availability, `live` hooks and the hook round trip.
+
+```
+dotmod doctor
+```
+
+```
+age: /usr/bin/age (1.3.2)
+warning: bwrap sandbox unavailable, hooks run with the tracing fallback
+warning: module ghostty requires ghostty, not found
+```
+
+## keys
+
+Manage the age identity and recipients. Keys are post-quantum by default (`age-keygen -pq`,
+ML-KEM-768 + X25519) and the identity is passphrase-encrypted. age refuses to mix pq and classic
+recipients, so ssh/plugin keys need `[secrets] classic = true` (`doctor` warns). `rekey`
+re-encrypts every `.age` file; old ciphertext stays in git history, so after a leak rotate the
+real credentials.
+
+```
+dotmod keys init               # make an identity (init already does this)
+dotmod keys show               # identity path and recipients
+dotmod keys add-recipient age1pq1...
+dotmod keys rekey              # after adding/removing a recipient
+```
+
+```
+$ dotmod keys show
+identity: /home/you/.local/share/dotmod/identity.age
+recipient: age1pq1c32hj7gvq...
+
+$ dotmod keys add-recipient age1pq1...
+>>> recipient in recipients.txt, run `dotmod keys rekey` to re-encrypt existing files
+
+$ dotmod keys rekey
+rekeyed secrets.env.age
+rekeyed modules/ssh/.ssh/config.age
+```
+
+## secrets
+
+Two kinds of secrets:
+
+- `{{KEY}}` placeholders in a module file are rendered from `secrets.env.age` when the key exists,
+  decrypted in memory; the file becomes a rendered copy.
+- A module file ending in `.age` is encrypted whole: `modules/ssh/.ssh/config.age` deploys to
+  `~/.ssh/config` (mode 0600, placeholders still rendered).
+
+```
+dotmod secrets edit                                # edit secrets.env.age in $VISUAL
+dotmod secrets encrypt modules/ssh/.ssh/config     # -> config.age, plaintext deleted
+dotmod secrets edit modules/ssh/.ssh/config.age    # decrypt, edit, re-encrypt on save
+dotmod secrets cat modules/ssh/.ssh/config.age     # print decrypted
+dotmod secrets pull ~/.ssh/config                  # take an edited deployed copy back into the repo
+```
+
+`encrypt` prints `>>> encrypted modules/ssh/.ssh/config -> modules/ssh/.ssh/config.age`; `edit` with
+no file prints `encrypted -> secrets.env.age`; `edit` of a `.age` file is silent; `cat` writes the
+plaintext to stdout; `pull` prints:
+
+```
+>>> pulled /home/you/.ssh/config -> /home/you/dotfiles/modules/ssh/.ssh/config.age
+```
+
+Decrypting asks for the identity passphrase on the tty.
+
+Example, a new module with a fully encrypted `~/.ssh/config`:
+
+```
+dotmod new ssh && dotmod enable ssh
+mkdir -p modules/ssh/.ssh && cp ~/.ssh/config modules/ssh/.ssh/config
+dotmod secrets encrypt modules/ssh/.ssh/config   # -> config.age, plaintext deleted
+mv ~/.ssh/config ~/.ssh/config.bak               # dotmod won't replace a foreign file
+dotmod apply
+```
+
+```
+~render  /home/you/.ssh/config
+Apply? [y/N] y
+>>> Done!
+```
+
+## remove
+
+Undo everything dotmod put in `$HOME` (files and hook effects).
+
+```
+dotmod remove
+```
+
+```
+>>> Removing managed files...
+>>> Undoing zsh hook...
+>>> All modules removed!
+```

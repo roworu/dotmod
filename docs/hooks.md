@@ -1,0 +1,39 @@
+# hooks
+
+A hook is `modules/<name>/_hook.py` (or `_<os>/_hook.py`, or in a part dir) with two plain functions:
+
+```python
+from pathlib import Path
+
+PLUGINS = Path.home() / ".zsh" / "plugins.zsh"
+
+
+def install() -> None:
+    PLUGINS.parent.mkdir(exist_ok=True)
+    PLUGINS.write_text("source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh\n")
+
+
+def uninstall() -> None:
+    PLUGINS.unlink(missing_ok=True)
+    if not any(PLUGINS.parent.iterdir()):
+        PLUGINS.parent.rmdir()
+```
+
+`uninstall()` takes away exactly what `install()` put in place, only `$HOME` and user config, never `sudo`.
+A hook re-runs only when its source or facts change, and undo uses the source that was installed.
+dotmod checks that the two mirror each other:
+
+- **leftover**: `install()` created a path `uninstall()` didn't remove (reported, kept in state, retried by the next `apply`).
+- **stray**: `uninstall()` touched a path `install()` never did (the whole run is rejected).
+
+How: on linux each run is in `bwrap` with `$HOME` as a rootless overlay. Hooks see the real files,
+writes land in a scratch dir, `~/.ssh`, `~/.gnupg` and dotmod's own dirs are hidden, there's no
+network unless `network = true`. dotmod inspects the changes and only then commits them; it aborts
+if a file changed meanwhile. `plan` previews what each install would change. Hooks that touch
+non-file state (d-bus, `systemctl --user`, registry, `defaults`) set `live = true`, run unsandboxed
+under a python audit hook (records writes, blocks strays in `uninstall()`; subprocess writes aren't
+visible) and `doctor` lists them as unverified. The same tracing is the fallback on macos, windows
+and hosts without user namespaces.
+
+`dotmod hook <mod> check` (and `doctor`) runs install then uninstall over an empty temporary home and
+requires it to be empty again; `plan` and `apply` also warn from a static scan of the source.
