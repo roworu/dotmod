@@ -502,3 +502,14 @@ def test_a_failing_hook_does_not_block_the_hooks_after_it(env):
     r = env.fail("apply", "--yes")
     assert "boom" in r.out and "hook install failed: a" in r.out
     assert marker(env, "b").exists()
+
+
+def test_hook_can_read_files_next_to_itself_via_module_dir(env):
+    src = hook("h").replace("from pathlib import Path", "import os\nfrom pathlib import Path", 1).replace(
+        '"on\\n"', '(Path(os.environ["DOTMOD_MODULE_DIR"]) / "data.txt").read_text()', 1)
+    env.module("m", {"data.txt": "from-module\n"}, hook=src)
+    env.use("m")
+    env.apply()
+    assert marker(env).read_text() == "from-module\n"
+    env.ok("remove")
+    assert env.tree() == {}
