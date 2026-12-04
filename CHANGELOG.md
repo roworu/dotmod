@@ -3,6 +3,7 @@
 ## 0.1.3
 
 - hooks run with the `LD_LIBRARY_PATH` the user started dotmod with, not the release binary's bundle, so system binaries they call start
+- a damaged `state.json` or a malformed `facts.toml` is a clean error naming the file instead of a traceback
 
 ## 0.1.2
 

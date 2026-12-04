@@ -42,12 +42,19 @@ def machine_facts_file(cfg: Config) -> Path:
     return cfg.state_dir / "facts.toml"
 
 
+def _read_toml(path: Path) -> dict:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise DotmodError(f"invalid {path}: {exc}") from None
+
+
 def set_machine_fact(cfg: Config, name: str, value: str) -> None:
     """Write one fact to this machine's facts.toml."""
     if name in BUILTIN:
         raise DotmodError(f"fact {name!r} is built in and can't be set")
     path = machine_facts_file(cfg)
-    current = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    current = _read_toml(path) if path.exists() else {}
     current[name] = parse_value(value)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     path.write_text("".join(f"{json.dumps(k)} = {json.dumps(v)}\n" for k, v in current.items()),
@@ -71,7 +78,7 @@ class Facts:
         user: dict[str, object] = dict(cfg.profile_facts)
         path = machine_facts_file(cfg)
         if path.exists():
-            user.update(tomllib.loads(path.read_text(encoding="utf-8")))
+            user.update(_read_toml(path))
         for flag in flags:
             name, eq, value = flag.partition("=")
             if not eq or not name:

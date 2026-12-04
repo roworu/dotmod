@@ -75,7 +75,12 @@ def read_state(cfg: Config) -> dict:
     """Load state.json: {"files": {path: {kind, src, hash}}, "dirs": [path]}."""
     if not cfg.state_file.exists():
         return {"files": {}, "dirs": []}
-    return json.loads(cfg.state_file.read_text(encoding="utf-8"))
+    try:
+        state = json.loads(cfg.state_file.read_text(encoding="utf-8"))
+        state["files"], state["dirs"]
+    except (ValueError, TypeError, KeyError):
+        raise DotmodError(f"damaged state file {cfg.state_file}: fix or delete it") from None
+    return state
 
 
 def _atomic_write(path: Path, text: str) -> None:
