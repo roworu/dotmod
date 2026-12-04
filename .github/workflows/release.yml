@@ -48,12 +48,17 @@ jobs:
         shell: bash
         run: |
           pip install pytest pexpect
+          export PATH="$PWD/age-bin:$PWD/dist:$PATH"
           if [ "$RUNNER_OS" = Linux ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             sudo apt-get install -y bubblewrap
             export DOTMOD_E2E_REQUIRE_BWRAP=1
+            # the bundled age always wins over PATH, so a fake old age on PATH can't be tested
+            python -m pytest tests/e2e \
+              --deselect tests/e2e/test_keys.py::test_old_age_on_path_is_a_hard_stop_with_install_hints
+          else  # the other tests assume linux (os facts, _linux parts, hostname profile)
+            python -m pytest tests/e2e/test_hooks.py
           fi
-          PATH="$PWD/age-bin:$PWD/dist:$PATH" python -m pytest tests/e2e
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
