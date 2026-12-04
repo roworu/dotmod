@@ -1,3 +1,4 @@
+import sys
 import shutil
 import socket
 import threading
@@ -452,3 +453,18 @@ def uninstall() -> None:
     env.use("m")
     r = env.apply()
     assert "subprocess" in r.out.lower() or "hook check" in r.out
+
+
+def test_hooks_run_when_dotmod_is_a_frozen_binary(env):
+    # in a pyinstaller build sys.executable is dotmod itself, not python
+    frozen = env.bin / "dotmod-frozen"
+    frozen.write_text(f"#!{sys.executable}\nimport sys\nsys.frozen = True\nsys.executable = __file__\n"
+                      "from dotmod.cli import main\nmain()\n")
+    frozen.chmod(0o755)
+    env.exe = str(frozen)
+    env.module("m", hook=hook("h"))
+    env.use("m")
+    env.apply()
+    assert marker(env).read_text() == "on\n"
+    env.ok("remove")
+    assert env.tree() == {}

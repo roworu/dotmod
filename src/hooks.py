@@ -214,11 +214,20 @@ class Entry:
     op: str    # created | changed | removed | replaced
 
 
+def _python() -> str:
+    """Interpreter for hook code: in a pyinstaller build sys.executable is dotmod itself."""
+    if not getattr(sys, "frozen", False):
+        return sys.executable
+    if py := shutil.which("python3") or shutil.which("python"):
+        return py
+    raise DotmodError("hooks need python3 on PATH (this dotmod binary can't run them itself)")
+
+
 def _bwrap(home: Path, script: Path, action: str, network: bool, mounts: list[str]) -> list[str]:
     cmd = ["bwrap", "--unshare-user", "--die-with-parent", *([] if network else ["--unshare-net"]),
            "--ro-bind", "/", "/", "--tmpfs", "/tmp", *mounts,
            "--ro-bind", str(script), "/tmp/dotmod-hook.py", "--chdir", str(home)]
-    return cmd + [sys.executable, "-P", "-c", RUNNER, "/tmp/dotmod-hook.py", action]
+    return cmd + [_python(), "-P", "-c", RUNNER, "/tmp/dotmod-hook.py", action]
 
 
 def _scan(upper: Path, home: Path) -> list[Entry]:
@@ -290,7 +299,7 @@ def _trace(script: Path, action: str, env: dict[str, str], allowed: list[str] | 
     fd, out = tempfile.mkstemp()
     os.close(fd)
     try:
-        rc = subprocess.run([sys.executable, "-P", "-c", TRACER, str(script), action, out,
+        rc = subprocess.run([_python(), "-P", "-c", TRACER, str(script), action, out,
                              json.dumps(allowed), str(home)], env={**os.environ, **env}).returncode
         data = json.loads(Path(out).read_text() or "{}")
     finally:
@@ -505,7 +514,7 @@ def check(cfg: Config, folder: str, env: dict[str, str], opts: dict) -> bool:
             if sandboxed:
                 cmd = _bwrap(home, script, action, bool(opts.get("network")), ["--bind", str(home), str(home)])
             else:
-                cmd = [sys.executable, "-P", "-c", RUNNER, str(script), action]
+                cmd = [_python(), "-P", "-c", RUNNER, str(script), action]
             rc = subprocess.run(cmd, env={**fake, **({"TMPDIR": "/tmp"} if sandboxed else {})},
                                 cwd=home).returncode
             if rc:
