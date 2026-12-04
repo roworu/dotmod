@@ -1,5 +1,9 @@
 # changelog
 
+## 0.1.3
+
+- hooks run with the `LD_LIBRARY_PATH` the user started dotmod with, not the release binary's bundle, so system binaries they call start
+
 ## 0.1.2
 
 - release binaries can run hooks again: hook code runs with a `python3` (>= 3.11) from `PATH` instead of dotmod itself, with a clear error if there is none

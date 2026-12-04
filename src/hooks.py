@@ -219,6 +219,17 @@ def _hook_env(cfg: Config, folder: str, env: dict[str, str]) -> dict[str, str]:
     return {**env, "DOTMOD_MODULE_DIR": str(cfg.modules_dir / folder)}
 
 
+def _environ() -> dict[str, str]:
+    """os.environ as the user started dotmod; the pyinstaller bootloader overrides LD_LIBRARY_PATH."""
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        if "LD_LIBRARY_PATH_ORIG" in env:
+            env["LD_LIBRARY_PATH"] = env.pop("LD_LIBRARY_PATH_ORIG")
+        else:
+            env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
 @functools.cache
 def _python() -> str:
     """Interpreter for hook code: in a pyinstaller build sys.executable is dotmod itself."""
@@ -310,7 +321,7 @@ def _trace(script: Path, action: str, env: dict[str, str], allowed: list[str] | 
     os.close(fd)
     try:
         rc = subprocess.run([_python(), "-P", "-c", TRACER, str(script), action, out,
-                             json.dumps(allowed), str(home)], env={**os.environ, **env}).returncode
+                             json.dumps(allowed), str(home)], env={**_environ(), **env}).returncode
         data = json.loads(Path(out).read_text() or "{}")
     finally:
         os.unlink(out)
@@ -333,7 +344,7 @@ def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: d
         t0 = time.time_ns()
         rc = subprocess.run(_bwrap(home, script, action, bool(opts.get("network")), mounts,
                                   env["DOTMOD_MODULE_DIR"]),
-                            env={**os.environ, **env, "TMPDIR": "/tmp"}).returncode
+                            env={**_environ(), **env, "TMPDIR": "/tmp"}).returncode
         if rc:
             return Outcome(rc)
         entries = _scan(upper, home)
@@ -533,7 +544,7 @@ def check(cfg: Config, folder: str, env: dict[str, str], opts: dict) -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp).resolve() / "home"
         home.mkdir()
-        fake = {**os.environ, **_hook_env(cfg, folder, env), "HOME": str(home), "USERPROFILE": str(home),
+        fake = {**_environ(), **_hook_env(cfg, folder, env), "HOME": str(home), "USERPROFILE": str(home),
                 "XDG_CONFIG_HOME": str(home / ".config"), "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_STATE_HOME": str(home / ".local/state"), "XDG_CACHE_HOME": str(home / ".cache")}
         sandboxed = sandbox_ok() and not opts.get("live")
