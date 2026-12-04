@@ -41,7 +41,9 @@ if a file changed meanwhile. `plan` previews what each install would change. Hoo
 non-file state (d-bus, `systemctl --user`, registry, `defaults`) set `live = true`, run unsandboxed
 under a python audit hook (records writes, blocks strays in `uninstall()`; subprocess writes aren't
 visible) and `doctor` lists them as unverified. The same tracing is the fallback on macos, windows
-and hosts without user namespaces.
+and hosts without user namespaces. Tracing can't roll back: a stray write is blocked, but what
+`uninstall()` did before it stays done. So make `uninstall()` idempotent (`unlink(missing_ok=True)`),
+or the retry after a rejected stray fails on the half-done state.
 
 `dotmod hook <mod> check` (and `doctor`) runs install then uninstall over an empty temporary home and
 requires it to be empty again; `plan` and `apply` also warn from a static scan of the source.
