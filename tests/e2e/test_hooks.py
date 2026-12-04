@@ -467,13 +467,28 @@ def uninstall() -> None:
     assert "subprocess" in r.out.lower() or "hook check" in r.out
 
 
-def test_hooks_run_when_dotmod_is_a_frozen_binary(env):
-    # in a pyinstaller build sys.executable is dotmod itself, not python
+def frozen_dotmod(env) -> None:
+    """Make env drive dotmod as a pyinstaller build: sys.executable is dotmod itself, not python."""
     frozen = env.bin / "dotmod-frozen"
     frozen.write_text(f"#!{sys.executable}\nimport sys\nsys.frozen = True\nsys.executable = __file__\n"
                       "from dotmod.cli import main\nmain()\n")
     frozen.chmod(0o755)
     env.exe = str(frozen)
+
+
+def test_frozen_dotmod_refuses_a_python_older_than_3_11(env):
+    for name in ("python3", "python"):  # like stock macos python 3.9 or the windows store stub
+        (env.bin / name).write_text("#!/bin/sh\nexit 1\n")
+        (env.bin / name).chmod(0o755)
+    frozen_dotmod(env)
+    env.module("m", hook=hook("h"))
+    env.use("m")
+    r = env.fail("apply", "--yes")
+    assert "python >= 3.11" in r.out and not marker(env).exists()
+
+
+def test_hooks_run_when_dotmod_is_a_frozen_binary(env):
+    frozen_dotmod(env)
     env.module("m", hook=hook("h"))
     env.use("m")
     env.apply()

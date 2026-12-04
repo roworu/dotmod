@@ -219,13 +219,18 @@ def _hook_env(cfg: Config, folder: str, env: dict[str, str]) -> dict[str, str]:
     return {**env, "DOTMOD_MODULE_DIR": str(cfg.modules_dir / folder)}
 
 
+@functools.cache
 def _python() -> str:
     """Interpreter for hook code: in a pyinstaller build sys.executable is dotmod itself."""
     if not getattr(sys, "frozen", False):
         return sys.executable
-    if py := shutil.which("python3") or shutil.which("python"):
-        return py
-    raise DotmodError("hooks need python3 on PATH (this dotmod binary can't run them itself)")
+    for name in ("python3", "python"):
+        # run it: -P needs 3.11 (stock macos has 3.9) and the windows store alias is a stub that fails
+        if (py := shutil.which(name)) and subprocess.run(
+                [py, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"],
+                capture_output=True).returncode == 0:
+            return py
+    raise DotmodError("hooks need python >= 3.11 on PATH (this dotmod binary can't run them itself)")
 
 
 def _bwrap(home: Path, script: Path, action: str, network: bool, mounts: list[str], moddir: str) -> list[str]:
