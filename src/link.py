@@ -203,7 +203,7 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
         if any(p.exists() and not p.is_dir() for p in dst.parents):
             conflicts.append(dst)
         elif rec is None:
-            if _present(dst):
+            if _present(dst) and not (item.kind == "link" and _link_ok(dst, item.src)):
                 conflicts.append(dst)
             else:
                 actions.append(Action(op, dst, note, item))
