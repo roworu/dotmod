@@ -6,6 +6,7 @@
 - a damaged `state.json` or a malformed `facts.toml` is a clean error naming the file instead of a traceback
 - `plan` flags a file in `$HOME` where a parent directory is needed, and `apply` refuses a file/directory clash between two modules before changing anything
 - symlinks into the repo that dotmod made earlier are adopted when the state file is gone, instead of counting as foreign
+- `disable` says when the module stays because the profile inherits it
 
 ## 0.1.2
 

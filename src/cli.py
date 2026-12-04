@@ -144,6 +144,8 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
             raise DotmodError(f"module {args.module!r} not found under modules/")
         edit_profile_modules(cfg, args.module, args.command == "enable")
         log(f"{args.command}d {args.module} in profile {cfg.profile}")
+        if args.command == "disable" and args.module in load(args.repo, args.profile).modules:
+            print(f"    !!! {args.module} stays enabled: the profile inherits it via extends")
     elif args.command == "new":
         scaffold.new(cfg, args.module, args.hook)
         log(f"created module {args.module} at {cfg.modules_dir / args.module}")
