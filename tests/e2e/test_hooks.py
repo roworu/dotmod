@@ -480,3 +480,13 @@ def test_a_failed_live_hook_is_retried(env):
     env.write(env.repo / "modules/m/_hook.py", hook("h"))
     env.apply()
     assert marker(env).exists()
+
+
+def test_a_failing_hook_does_not_block_the_hooks_after_it(env):
+    bad = hook("a").replace('(DIR / "marker").write_text', 'raise RuntimeError("boom")\n    (DIR / "marker").write_text', 1)
+    env.module("a", hook=bad)
+    env.module("b", hook=hook("b"))
+    env.use("a", "b")
+    r = env.fail("apply", "--yes")
+    assert "boom" in r.out and "hook install failed: a" in r.out
+    assert marker(env, "b").exists()

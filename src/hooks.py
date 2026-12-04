@@ -373,30 +373,43 @@ def warn_lint(folder: str, script: Path) -> None:
         print(f"    warning: {folder}: {w}")
 
 
-def install_hooks(cfg: Config, env: dict[str, str], folders: list[str], opts: dict[str, dict]) -> None:
-    """Run install() for these hooks; the touched set and source are stored for the undo."""
+def install_hooks(cfg: Config, env: dict[str, str], folders: list[str], opts: dict[str, dict]) -> list[str]:
+    """Run install() for these hooks; the touched set and source are stored for the undo.
+
+    A failing hook doesn't stop the others; returns the folders that failed.
+    """
     recorded = _hooks_state(cfg)
+    failed: list[str] = []
     for folder in folders:
-        script = cfg.modules_dir / folder / HOOK
-        validate(folder, script)
-        warn_lint(folder, script)
-        o = opts.get(folder, {})
-        log(f"Running {folder} hook...")
-        traced = o.get("live") or not sandbox_ok()
-        if traced:  # writes happen as it runs, so record first: a failing hook is still undone
-            recorded[folder] = ""  # never matches a digest, so a failure is undone and retried
-            _write_hooks(cfg, recorded)
-        out = execute(cfg, script, "install", env, o, None)
-        meta = {"live": bool(o.get("live")), "network": bool(o.get("network")), "touched": out.changes,
-                "leftover": []}
-        if traced:
-            _save(cfg, folder, script, meta)
-        _note_subprocess(folder, out)
-        if out.rc:
-            raise DotmodError(f"hook {folder}: install() failed")
-        _save(cfg, folder, script, meta)
-        recorded[folder] = _hook_digest(cfg, folder, env) or ""
+        try:
+            _install_one(cfg, env, folder, opts.get(folder, {}), recorded)
+        except DotmodError as exc:
+            print(f"    !!! {exc}")
+            failed.append(folder)
+    return failed
+
+
+def _install_one(cfg: Config, env: dict[str, str], folder: str, o: dict, recorded: dict[str, str]) -> None:
+    """Run and record one hook's install()."""
+    script = cfg.modules_dir / folder / HOOK
+    validate(folder, script)
+    warn_lint(folder, script)
+    log(f"Running {folder} hook...")
+    traced = o.get("live") or not sandbox_ok()
+    if traced:  # writes happen as it runs, so record first: a failing hook is still undone
+        recorded[folder] = ""  # never matches a digest, so a failure is undone and retried
         _write_hooks(cfg, recorded)
+    out = execute(cfg, script, "install", env, o, None)
+    meta = {"live": bool(o.get("live")), "network": bool(o.get("network")), "touched": out.changes,
+            "leftover": []}
+    if traced:
+        _save(cfg, folder, script, meta)
+    _note_subprocess(folder, out)
+    if out.rc:
+        raise DotmodError(f"hook {folder}: install() failed")
+    _save(cfg, folder, script, meta)
+    recorded[folder] = _hook_digest(cfg, folder, env) or ""
+    _write_hooks(cfg, recorded)
 
 
 def _leftovers(rec: dict) -> list[str]:

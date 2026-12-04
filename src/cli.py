@@ -76,9 +76,10 @@ def apply(cfg: Config, facts: Facts, yes: bool) -> None:
     failed = hooks.uninstall_hooks(cfg, facts.env(), p.hooks_uninstall)
     apply_files(cfg, p, items)
     # last, so a failing hook can't skip linking; a hook whose undo failed isn't reinstalled
-    hooks.install_hooks(cfg, facts.env(), [h for h in p.hooks_install if h not in failed], opts)
-    if failed:
-        sys.exit("!!! hook undo failed: " + ", ".join(failed))
+    bad = hooks.install_hooks(cfg, facts.env(), [h for h in p.hooks_install if h not in failed], opts)
+    if failed or bad:
+        sys.exit("\n".join(f"!!! hook {what} failed: " + ", ".join(names)
+                           for what, names in (("undo", failed), ("install", bad)) if names))
     print(">>> Done!")
 
 
@@ -192,7 +193,8 @@ def hook_command(cfg: Config, facts: Facts, name: str, action: str) -> None:
         raise DotmodError(f"module {name!r} has no hook")
     opts = {h: hooks.options(mod) for h in mod.hooks}
     if action == "install":
-        hooks.install_hooks(cfg, facts.env(), mod.hooks, opts)
+        if hooks.install_hooks(cfg, facts.env(), mod.hooks, opts):
+            sys.exit(1)
     elif action == "uninstall":
         if hooks.uninstall_hooks(cfg, facts.env(), mod.hooks):
             sys.exit(1)
