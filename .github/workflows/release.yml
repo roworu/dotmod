@@ -61,7 +61,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
           test -s notes.md || { echo "no CHANGELOG.md section for $v"; exit 1; }
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: out/*
           body_path: notes.md
