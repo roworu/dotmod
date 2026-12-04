@@ -1,0 +1,41 @@
+{
+ "dirs": [
+  "@HOME@/.config",
+  "@HOME@/.config/plain",
+  "@HOME@/.local",
+  "@HOME@/.local/bin",
+  "@HOME@/.config/hooked"
+ ],
+ "files": {
+  "@HOME@/.config/hooked/a.conf": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "kind": "link",
+   "src": "@REPO@/modules/hooked/.config/hooked/a.conf"
+  },
+  "@HOME@/.config/plain/config": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "kind": "link",
+   "src": "@REPO@/modules/plain/.config/plain/config"
+  },
+  "@HOME@/.local/bin/one": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "kind": "link",
+   "src": "@REPO@/modules/scripts/.local/bin/one"
+  },
+  "@HOME@/.local/bin/plain-hi": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "kind": "link",
+   "src": "@REPO@/modules/plain/.local/bin/plain-hi"
+  },
+  "@HOME@/.local/bin/two": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "kind": "link",
+   "src": "@REPO@/modules/scripts/.local/bin/two"
+  },
+  "@HOME@/.zshrc": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "kind": "link",
+   "src": "@REPO@/modules/zsh/.zshrc"
+  }
+ }
+}

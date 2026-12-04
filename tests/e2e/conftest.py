@@ -319,3 +319,37 @@ def uninstall() -> None:
 def counting_hook(name: str = "count") -> str:
     """A hook whose ~/.cache/<name>/calls gets one line per install(), so re-runs are countable."""
     return COUNTING_HOOK.format(name=name)
+
+
+def shim(env, name: str, script: str) -> None:
+    """Put an executable on PATH; under $HOME because sandboxed hooks get a fresh /tmp."""
+    d = env.home / ".shims"
+    env.write(d / name, script).chmod(0o755)
+    env.vars["PATH"] = f"{d}:{env.vars['PATH']}"
+
+
+def ld_hook(call: str) -> str:
+    """A hook whose install() and uninstall() both run `call` (python code, may use `subprocess`)."""
+    return f'''\
+import subprocess
+from pathlib import Path
+
+OUT = Path.home() / ".cache" / "ld" / "out"
+
+
+def install() -> None:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(str({call}))
+
+
+def uninstall() -> None:
+    {call}
+    OUT.unlink(missing_ok=True)
+    for d in (OUT.parent, OUT.parent.parent):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+'''
+
+
+SANDBOX_MODES = [pytest.param("", id="sandboxed", marks=pytest.mark.usefixtures("bwrap")),
+                 pytest.param("live = true\n", id="live")]
