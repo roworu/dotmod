@@ -95,6 +95,19 @@ def test_secrets_edit_without_a_file_edits_the_env_secrets(env):
     assert "fresh" in (env.home / ".config/templated/app.toml").read_text()
 
 
+def test_secrets_edit_without_changes_keeps_the_file_and_edits_keep_comments(env):
+    env.use("templated")
+    env.with_keys(SECRETS)
+    f = env.repo / "secrets.env.age"
+    env.ok("secrets", "edit", passphrase=True, env=env.editor('path.write_text("# note\\n\\nAPI_TOKEN=a\\n")'))
+    before = f.read_bytes()
+    r = env.ok("secrets", "edit", passphrase=True, env=env.editor("pass"))
+    assert "no changes" in r.out and f.read_bytes() == before
+    env.ok("secrets", "edit", passphrase=True,
+           env=env.editor('path.write_text(path.read_text().replace("=a", "=b"))'))
+    assert env.ok("secrets", "cat", str(f), passphrase=True).out.endswith("# note\n\nAPI_TOKEN=b\n")
+
+
 def test_drift_in_a_decrypted_copy_is_reported_and_not_clobbered_silently(env):
     setup_age_module(env)
     env.apply(passphrase=True)

@@ -139,21 +139,16 @@ def edit_file(cfg: Config, path: Path) -> None:
         path.write_bytes(encrypt_bytes(cfg, new))
 
 
-def encrypt(cfg: Config, secrets: dict[str, str]) -> None:
-    """Encrypt values to every recipient in the recipients file."""
-    text = "".join(f"{k}={v}\n" for k, v in secrets.items())
-    cfg.secrets_file.write_bytes(encrypt_bytes(cfg, text.encode("utf-8")))
-
-
 def edit(cfg: Config) -> None:
     """Edit values in $VISUAL: decrypt to a temp file, re-encrypt on save."""
     if cfg.secrets_file is None:
         sys.exit("!!! no [secrets] section in dotmod.toml")
-    secrets = decrypt(cfg) if cfg.secrets_file.exists() else {}
-    text = "".join(f"{k}={v}\n" for k, v in secrets.items())
-    secrets = _parse(_edit_bytes(text.encode("utf-8"), ".env").decode("utf-8"))
-    if secrets:
-        encrypt(cfg, secrets)
+    old = decrypt_bytes(identity_text(cfg), cfg.secrets_file) if cfg.secrets_file.exists() else b""
+    new = _edit_bytes(old, ".env")
+    if new == old:  # age output is random, so rewriting would dirty git for nothing
+        print("no changes")
+    elif _parse(new.decode("utf-8")):
+        cfg.secrets_file.write_bytes(encrypt_bytes(cfg, new))
         print(f"encrypted -> {cfg.secrets_file}")
     else:
         print("no values left - keeping previous")
