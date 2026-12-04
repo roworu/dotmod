@@ -147,6 +147,10 @@ def desired_items(cfg: Config, modules: list[Module], facts: Facts,
             if str(dst) in items:
                 raise DotmodError(f"{dst} is provided by both {items[str(dst)].src} and {src}")
             items[str(dst)] = item
+    for item in items.values():
+        for parent in item.dst.parents:
+            if (other := items.get(str(parent))) is not None:
+                raise DotmodError(f"{other.dst} is a file from {other.src} but {item.src} needs it as a directory")
     return items
 
 
@@ -196,7 +200,9 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
         dst, rec = item.dst, files.get(path)
         op = "+link" if item.kind == "link" else "~render"
         note = f"(from {item.part})" if item.part else ""
-        if rec is None:
+        if any(p.exists() and not p.is_dir() for p in dst.parents):
+            conflicts.append(dst)
+        elif rec is None:
             if _present(dst):
                 conflicts.append(dst)
             else:
