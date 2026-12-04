@@ -260,6 +260,18 @@ def test_uninstall_touching_a_user_file_is_rejected_whole(env, bwrap):
     assert marker(env, "stray").exists(), "the rejected run is not committed"
 
 
+def test_a_rejected_stored_undo_falls_back_to_the_fixed_repo_source(env, bwrap):
+    env.module("m", hook=STRAY)
+    env.use("m")
+    env.apply()
+    env.write(env.home / ".zshrc.local", "mine\n")
+    env.fail("remove")
+    env.write(env.repo / "modules/m/_hook.py", STRAY.replace('    (Path.home() / ".zshrc.local").unlink()\n', ""))
+    env.ok("remove")
+    assert (env.home / ".zshrc.local").read_text() == "mine\n"
+    assert not marker(env, "stray").exists()
+
+
 def test_static_lint_warns_in_plan_and_check_without_failing(env):
     env.module("m", hook=LEFTOVER)
     env.use("m")

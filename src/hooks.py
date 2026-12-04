@@ -449,6 +449,10 @@ def uninstall_hooks(cfg: Config, env: dict[str, str], folders: list[str] | None 
         allowed = [t["path"] for t in rec["touched"]] if rec else None
         try:
             out = execute(cfg, script, "uninstall", env, rec or {}, allowed)
+            if out.strays and script == stored and repo.is_file() and repo.read_bytes() != stored.read_bytes():
+                # a rejected stored undo would fail forever: try the repo source, same checks
+                log(f"Retrying {folder} undo with the repo source...")
+                out = execute(cfg, repo, "uninstall", env, rec or {}, allowed)
             _note_subprocess(folder, out)
             problems += [f"stray: {folder} uninstall() touched {p}, which install() never touched"
                          for p in out.strays]
