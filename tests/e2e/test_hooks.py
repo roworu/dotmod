@@ -468,3 +468,15 @@ def test_hooks_run_when_dotmod_is_a_frozen_binary(env):
     assert marker(env).read_text() == "on\n"
     env.ok("remove")
     assert env.tree() == {}
+
+
+def test_a_failed_live_hook_is_retried(env):
+    bad = hook("h").replace('(DIR / "marker").write_text', 'raise RuntimeError("boom")\n    (DIR / "marker").write_text', 1)
+    env.module("m", hook=bad, toml="live = true\n")
+    env.use("m")
+    env.fail("apply", "--yes")
+    r = env.fail("apply", "--yes")
+    assert "boom" in r.out
+    env.write(env.repo / "modules/m/_hook.py", hook("h"))
+    env.apply()
+    assert marker(env).exists()

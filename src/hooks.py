@@ -384,7 +384,7 @@ def install_hooks(cfg: Config, env: dict[str, str], folders: list[str], opts: di
         log(f"Running {folder} hook...")
         traced = o.get("live") or not sandbox_ok()
         if traced:  # writes happen as it runs, so record first: a failing hook is still undone
-            recorded[folder] = _hook_digest(cfg, folder, env) or ""
+            recorded[folder] = ""  # never matches a digest, so a failure is undone and retried
             _write_hooks(cfg, recorded)
         out = execute(cfg, script, "install", env, o, None)
         meta = {"live": bool(o.get("live")), "network": bool(o.get("network")), "touched": out.changes,

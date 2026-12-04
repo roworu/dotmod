@@ -3,6 +3,7 @@
 ## 0.1.2
 
 - release binaries can run hooks again: hook code runs with `python3` from `PATH` instead of dotmod itself
+- a failed `live = true` hook (or any hook run without the sandbox) is undone and retried on the next `apply` instead of counting as installed
 
 ## 0.1.1
 
