@@ -8,6 +8,7 @@
 - a stored `uninstall()` rejected as a stray write falls back to the repo's current `_hook.py` (same checks), so fixing the hook is enough
 - `secrets edit` leaves `secrets.env.age` untouched when nothing changed and keeps comments and blank lines when it does save
 - hooks get `DOTMOD_MODULE_DIR` (the module's directory in the repo), since `__file__` points to a copy when sandboxed
+- the release workflow runs the e2e tests against the built binary (linux, macos) before publishing
 
 ## 0.1.1
 
