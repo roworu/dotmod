@@ -161,7 +161,7 @@ def uninstall() -> None:
 
 
 @pytest.mark.parametrize("toml", [
-    pytest.param("network = true\n", id="sandboxed", marks=pytest.mark.usefixtures("bwrap")),
+    pytest.param("network = true\n", id="sandboxed", marks=pytest.mark.sandboxed),
     pytest.param("network = true\nlive = true\n", id="live"),
 ])
 def test_download_hook_installs_once_and_remove_deletes_the_file(env, web, toml):

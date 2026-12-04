@@ -314,7 +314,7 @@ def uninstall() -> None:
 
 
 @pytest.mark.parametrize("toml, undone", [
-    pytest.param("", False, id="sandboxed-rolls-back", marks=pytest.mark.usefixtures("bwrap")),
+    pytest.param("", False, id="sandboxed-rolls-back", marks=pytest.mark.sandboxed),
     pytest.param("live = true\n", True, id="live-keeps-what-ran"),
 ])
 def test_failing_part_in_uninstall_is_reported_and_retried(env, toml, undone):

@@ -208,7 +208,7 @@ def test_a_cron_like_environment_without_xdg_variables_or_a_locale(env):
     assert not (env.home / ".local/state/dotmod/state.json").exists()
 
 
-@pytest.mark.parametrize("live", [True, pytest.param(False, marks=pytest.mark.usefixtures("bwrap"))], ids=["live", "sandboxed"])
+@pytest.mark.parametrize("live", [True, pytest.param(False, marks=pytest.mark.sandboxed)], ids=["live", "sandboxed"])
 def test_the_c_locale_does_not_break_unicode_names_or_hook_output(env, live):
     env.module("m", {".config/m/ünï-✓": "x"},
                hook=hook("h") + '\nprint("done ✓ ünï")\n', toml="live = true\n" if live else None)

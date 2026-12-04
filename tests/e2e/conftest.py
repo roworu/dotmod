@@ -256,8 +256,14 @@ def keyring(tmp_path_factory) -> Keyring:
                    (env.repo / "recipients.txt").read_text(), m.group(1))
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "sandboxed: needs a working bwrap (skipped where it can't run)")
+
+
 @pytest.fixture
 def env(tmp_path, request) -> Env:
+    if request.node.get_closest_marker("sandboxed"):
+        request.getfixturevalue("bwrap")
     return Env(tmp_path, lambda: request.getfixturevalue("keyring"))
 
 
@@ -351,5 +357,5 @@ def uninstall() -> None:
 '''
 
 
-SANDBOX_MODES = [pytest.param("", id="sandboxed", marks=pytest.mark.usefixtures("bwrap")),
+SANDBOX_MODES = [pytest.param("", id="sandboxed", marks=pytest.mark.sandboxed),
                  pytest.param("live = true\n", id="live")]
