@@ -5,14 +5,19 @@ A dotfiles manager: modules, per-host profiles, reversible hooks and post-quantu
 
 ## install
 
-Download the binary for your platform from the
-[releases page](https://github.com/roworu/dotmod/releases) (`dotmod-linux-x86_64`,
-`dotmod-macos-arm64`, `dotmod-windows-x86_64.exe`), make it executable and put it on your `PATH`:
+Linux:
 
 ```
-chmod +x dotmod-linux-x86_64
-mv dotmod-linux-x86_64 ~/.local/bin/dotmod
+curl -fsSL https://github.com/roworu/dotmod/releases/latest/download/dotmod-linux-x86_64 -o ~/.local/bin/dotmod && chmod +x ~/.local/bin/dotmod
 ```
+
+macos:
+
+```
+curl -fsSL https://github.com/roworu/dotmod/releases/latest/download/dotmod-macos-arm64 -o ~/.local/bin/dotmod && chmod +x ~/.local/bin/dotmod
+```
+
+Run the same command again to update.
 
 `age` is bundled in the binary; set `DOTMOD_AGE=/path/to/age` to use your own instead (>= 1.3.0, `age-keygen` is looked up next to it). Sandboxed hooks additionally need `bwrap` (linux); run `dotmod doctor`
 inside a repo to check.
