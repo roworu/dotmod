@@ -42,6 +42,18 @@ jobs:
             --add-binary "age-bin/age-keygen${{ matrix.ext }}${{ matrix.sep }}bin" entry.py
           mkdir out
           cp dist/dotmod* "out/${{ matrix.name }}"
+      # the e2e tests drive whichever `dotmod` is first on PATH: here the built binary, plus the age we built
+      - name: e2e tests against the binary
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          pip install pytest pexpect
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            sudo apt-get install -y bubblewrap
+            export DOTMOD_E2E_REQUIRE_BWRAP=1
+          fi
+          PATH="$PWD/age-bin:$PWD/dist:$PATH" python -m pytest tests/e2e
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}

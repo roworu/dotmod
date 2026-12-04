@@ -214,6 +214,11 @@ class Entry:
     op: str    # created | changed | removed | replaced
 
 
+def _hook_env(cfg: Config, folder: str, env: dict[str, str]) -> dict[str, str]:
+    """Facts plus DOTMOD_MODULE_DIR: sandboxed hooks run from a copy, so __file__ isn't the module."""
+    return {**env, "DOTMOD_MODULE_DIR": str(cfg.modules_dir / folder)}
+
+
 def _python() -> str:
     """Interpreter for hook code: in a pyinstaller build sys.executable is dotmod itself."""
     if not getattr(sys, "frozen", False):
@@ -223,9 +228,9 @@ def _python() -> str:
     raise DotmodError("hooks need python3 on PATH (this dotmod binary can't run them itself)")
 
 
-def _bwrap(home: Path, script: Path, action: str, network: bool, mounts: list[str]) -> list[str]:
+def _bwrap(home: Path, script: Path, action: str, network: bool, mounts: list[str], moddir: str) -> list[str]:
     cmd = ["bwrap", "--unshare-user", "--die-with-parent", *([] if network else ["--unshare-net"]),
-           "--ro-bind", "/", "/", "--tmpfs", "/tmp", *mounts,
+           "--ro-bind", "/", "/", "--tmpfs", "/tmp", *mounts, "--ro-bind-try", moddir, moddir,
            "--ro-bind", str(script), "/tmp/dotmod-hook.py", "--chdir", str(home)]
     return cmd + [_python(), "-P", "-c", RUNNER, "/tmp/dotmod-hook.py", action]
 
@@ -321,7 +326,8 @@ def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: d
         for d in _hidden(cfg, home):
             mounts += ["--tmpfs", d]
         t0 = time.time_ns()
-        rc = subprocess.run(_bwrap(home, script, action, bool(opts.get("network")), mounts),
+        rc = subprocess.run(_bwrap(home, script, action, bool(opts.get("network")), mounts,
+                                  env["DOTMOD_MODULE_DIR"]),
                             env={**os.environ, **env, "TMPDIR": "/tmp"}).returncode
         if rc:
             return Outcome(rc)
@@ -399,7 +405,7 @@ def _install_one(cfg: Config, env: dict[str, str], folder: str, o: dict, recorde
     if traced:  # writes happen as it runs, so record first: a failing hook is still undone
         recorded[folder] = ""  # never matches a digest, so a failure is undone and retried
         _write_hooks(cfg, recorded)
-    out = execute(cfg, script, "install", env, o, None)
+    out = execute(cfg, script, "install", _hook_env(cfg, folder, env), o, None)
     meta = {"live": bool(o.get("live")), "network": bool(o.get("network")), "touched": out.changes,
             "leftover": []}
     if traced:
@@ -448,11 +454,11 @@ def uninstall_hooks(cfg: Config, env: dict[str, str], folders: list[str] | None 
         problems: list[str] = []
         allowed = [t["path"] for t in rec["touched"]] if rec else None
         try:
-            out = execute(cfg, script, "uninstall", env, rec or {}, allowed)
+            out = execute(cfg, script, "uninstall", _hook_env(cfg, folder, env), rec or {}, allowed)
             if out.strays and script == stored and repo.is_file() and repo.read_bytes() != stored.read_bytes():
                 # a rejected stored undo would fail forever: try the repo source, same checks
                 log(f"Retrying {folder} undo with the repo source...")
-                out = execute(cfg, repo, "uninstall", env, rec or {}, allowed)
+                out = execute(cfg, repo, "uninstall", _hook_env(cfg, folder, env), rec or {}, allowed)
             _note_subprocess(folder, out)
             problems += [f"stray: {folder} uninstall() touched {p}, which install() never touched"
                          for p in out.strays]
@@ -488,7 +494,7 @@ def preview(cfg: Config, env: dict[str, str], folders: list[str], opts: dict[str
         if o.get("live") or o.get("network") or not script.is_file():  # network hooks have real effects
             continue
         try:
-            out = execute(cfg, script, "install", env, o, None, commit=False)
+            out = execute(cfg, script, "install", _hook_env(cfg, folder, env), o, None, commit=False)
         except DotmodError as exc:
             print(f"    {folder}: preview failed: {exc}")
             continue
@@ -522,14 +528,15 @@ def check(cfg: Config, folder: str, env: dict[str, str], opts: dict) -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp).resolve() / "home"
         home.mkdir()
-        fake = {**os.environ, **env, "HOME": str(home), "USERPROFILE": str(home),
+        fake = {**os.environ, **_hook_env(cfg, folder, env), "HOME": str(home), "USERPROFILE": str(home),
                 "XDG_CONFIG_HOME": str(home / ".config"), "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_STATE_HOME": str(home / ".local/state"), "XDG_CACHE_HOME": str(home / ".cache")}
         sandboxed = sandbox_ok() and not opts.get("live")
         snaps = [_snapshot(home)]
         for action in ("install", "uninstall"):
             if sandboxed:
-                cmd = _bwrap(home, script, action, bool(opts.get("network")), ["--bind", str(home), str(home)])
+                cmd = _bwrap(home, script, action, bool(opts.get("network")), ["--bind", str(home), str(home)],
+                             str(cfg.modules_dir / folder))
             else:
                 cmd = [_python(), "-P", "-c", RUNNER, str(script), action]
             rc = subprocess.run(cmd, env={**fake, **({"TMPDIR": "/tmp"} if sandboxed else {})},
