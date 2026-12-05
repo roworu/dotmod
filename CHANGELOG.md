@@ -1,5 +1,9 @@
 # changelog
 
+## 0.1.4
+
+- release binaries find a working system `python3` for hooks again: the version check (and the `bwrap` probe) now run with the user's `LD_LIBRARY_PATH`, not the bundle's
+
 ## 0.1.3
 
 - hooks run with the `LD_LIBRARY_PATH` the user started dotmod with, not the release binary's bundle, so system binaries they call start

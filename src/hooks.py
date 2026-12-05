@@ -180,7 +180,7 @@ def _overlay_works(base: str) -> bool:
             d.mkdir()
         return subprocess.run(["bwrap", "--unshare-user", "--ro-bind", "/", "/", "--tmpfs", "/tmp",
                                "--overlay-src", str(lo), "--overlay", str(up), str(wk), "/tmp/ov",
-                               "true"], capture_output=True).returncode == 0
+                               "true"], capture_output=True, env=_environ()).returncode == 0
 
 
 @functools.cache
@@ -239,7 +239,7 @@ def _python() -> str:
         # run it: -P needs 3.11 (stock macos has 3.9) and the windows store alias is a stub that fails
         if (py := shutil.which(name)) and subprocess.run(
                 [py, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"],
-                capture_output=True).returncode == 0:
+                capture_output=True, env=_environ()).returncode == 0:
             return py
     raise DotmodError("hooks need python >= 3.11 on PATH (this dotmod binary can't run them itself)")
 
