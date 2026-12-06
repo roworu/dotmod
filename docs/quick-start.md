@@ -52,8 +52,10 @@ dotmod plan
 ```
 
 ```
-+link    ~/.config/example/config
-!conflict ~/.zshrc already exists and is not managed by dotmod
+files (1)
+  +link    ~/.config/example/config
+conflicts (1)
+  !conflict ~/.zshrc already exists and is not managed by dotmod
 ```
 
 dotmod will not replace a file it does not manage. Move the old file away, then apply.

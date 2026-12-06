@@ -2,7 +2,7 @@
 
 The tests encode docs/commands.md, docs/modules.md and docs/hooks.md. Where the docs leave the exact wording open, they assume:
 - exit code 0 = success (warnings included), non-zero = refused or failed; failures name the path/module/fact
-- `plan` prints one action per line: `+link <path>`, `~render <path>`, `-remove <path>` (paths under
+- `plan` prints one action per line, indented under `files (N)`/`hooks (N)`/`conflicts (N)` headers: `+link <path>`, `~render <path>`, `-remove <path>` (paths under
   $HOME as `~/...`), `hook <module> install|uninstall|rerun`; a clean state prints none of those;
   `plan` never changes anything; `apply --force` counts unchanged files on one `=redo` line
 - hook problems come last as `<module> install|undo: <reason>` lines

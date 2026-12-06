@@ -1,5 +1,10 @@
 # changelog
 
+## 0.1.7
+
+- `plan` and `apply` group changes under `files (N)`, `hooks (N)` and `conflicts (N)` headers, with a blank line before the prompt
+- Ctrl+C prints `aborted` and exits 130 instead of a Python traceback
+
 ## 0.1.6
 
 - `plan` and `apply` show paths under `$HOME` as `~/...` and a changed hook as one `rerun` line

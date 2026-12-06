@@ -45,7 +45,8 @@ dotmod plan
 ```
 
 ```
-+link    /home/you/.config/tmux/tmux.conf
+files (1)
+  +link    ~/.config/tmux/tmux.conf
 ```
 
 Then apply it:

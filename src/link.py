@@ -262,19 +262,18 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
 
 
 def print_plan(plan: Plan) -> None:
-    """Print one line per real change; files redone only by --force are just counted."""
-    for a in plan.actions:
-        if not a.forced:
-            print(f"{a.op:<8} {tilde(a.dst)} {a.note}".rstrip())
+    """Print real changes grouped under files/hooks/conflicts; files redone only by --force are just counted."""
+    files = [f"{a.op:<8} {tilde(a.dst)} {a.note}".rstrip() for a in plan.actions if not a.forced]
     if forced := sum(a.forced for a in plan.actions):
-        print(f"=redo    {forced} unchanged file{'s' * (forced > 1)} (--force)")
-    for f in plan.hooks_uninstall:
-        print(f"hook     {f} {'rerun' if f in plan.hooks_install else 'uninstall'}")
-    for f in plan.hooks_install:
-        if f not in plan.hooks_uninstall:
-            print(f"hook     {f} install")
-    for c in plan.conflicts:
-        print(paint(f"!conflict {tilde(c)} already exists and is not managed by dotmod", "red"))
+        files.append(f"=redo    {forced} unchanged file{'s' * (forced > 1)} (--force)")
+    hooks = [f"hook     {f} {'rerun' if f in plan.hooks_install else 'uninstall'}" for f in plan.hooks_uninstall]
+    hooks += [f"hook     {f} install" for f in plan.hooks_install if f not in plan.hooks_uninstall]
+    conflicts = [f"!conflict {tilde(c)} already exists and is not managed by dotmod" for c in plan.conflicts]
+    for title, lines, color in (("files", files, ""), ("hooks", hooks, ""), ("conflicts", conflicts, "red")):
+        if lines:
+            print(f"{title} ({len(plan.actions) if title == 'files' else len(lines)})")
+            for line in lines:
+                print(f"  {paint(line, color) if color else line}")
 
 
 def _prune_dirs(state: dict, dst: Path) -> None:

@@ -71,7 +71,7 @@ def apply(cfg: Config, facts: Facts, yes: bool, force: bool = False) -> None:
         return
     if not yes:
         try:
-            answer = input("Apply? [y/N] ")
+            answer = input("\nApply? [y/N] ")
         except EOFError:
             answer = ""
         if answer.strip().lower() not in ("y", "yes"):
@@ -157,6 +157,9 @@ def main() -> None:
         run(args, parser)
     except DotmodError as exc:
         sys.exit(f"!!! {exc}")
+    except KeyboardInterrupt:
+        print("\naborted", file=sys.stderr)
+        sys.exit(130)  # the shell convention for ctrl+c, without a traceback
 
 
 def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:

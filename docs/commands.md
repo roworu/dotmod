@@ -71,11 +71,13 @@ dotmod plan --fact gpu=cuda
 ```
 
 ```
-+link    ~/.config/example/config
-~render  ~/.ssh/config
--remove  ~/.config/old/config
-hook     zsh install
-hook     git rerun
+files (3)
+  +link    ~/.config/example/config
+  ~render  ~/.ssh/config
+  -remove  ~/.config/old/config
+hooks (2)
+  hook     zsh install
+  hook     git rerun
     warning: zsh: install() writes ~/.config/zsh but uninstall() never mentions it
 ```
 
@@ -102,8 +104,11 @@ dotmod apply --fact gpu=cuda
 The plan, then the prompt, then progress. A hook's own output is indented under its step:
 
 ```
-+link    ~/.config/example/config
-hook     zsh install
+files (1)
+  +link    ~/.config/example/config
+hooks (1)
+  hook     zsh install
+
 Apply? [y/N] y
 files    1 changed
 install  zsh
@@ -114,7 +119,7 @@ install  zsh
 With `--force`, files that are already up to date are counted on one line
 (`=redo    52 unchanged files (--force)`), so the real changes stand out.
 
-If nothing needs to change, it prints `>>> Nothing to do`.
+If nothing needs to change, it prints `>>> Nothing to do`. Ctrl+C prints `aborted` and exits 130.
 
 Hook problems are listed last, one line each, and `apply` exits 1. A hook whose undo failed is
 not installed again. If a hook fails with an exception, its traceback shows only the hook's own
@@ -276,7 +281,9 @@ dotmod apply
 ```
 
 ```
-~render  ~/.ssh/config
+files (1)
+  ~render  ~/.ssh/config
+
 Apply? [y/N] y
 files    1 changed
 >>> Done!

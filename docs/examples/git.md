@@ -61,8 +61,9 @@ dotmod plan
 ```
 
 ```
-+link    /home/you/.gitconfig
-+link    /home/you/.config/git/os (from _linux)
+files (2)
+  +link    ~/.gitconfig
+  +link    ~/.config/git/os (from _linux)
 ```
 
 `plan` shows which part each file came from.
