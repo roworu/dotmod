@@ -12,6 +12,20 @@ runs a module's `_hook.py` for anything that is not a file.
 - Copy from the [examples](examples/index.md).
 - Look up details in the [reference](commands.md).
 
+## How it works
+
+```mermaid
+flowchart LR
+  toml["dotmod.toml<br>profile: modules, facts"] --> apply
+  mods["modules/&lt;name&gt;/<br>files, _&lt;os&gt;/, parts, _hook.py"] --> apply
+  sec["secrets.env.age, *.age"] -- "decrypted in memory" --> apply
+  apply["dotmod apply"] -- "plain file: symlink" --> home["$HOME"]
+  apply -- "secrets or conditions: rendered copy" --> home
+  apply -- "_hook.py install(), sandboxed" --> home
+  apply -- "records every change" --> state["state dir<br>~/.local/state/dotmod"]
+  state --> remove["dotmod remove"] -- "undoes exactly that" --> home
+```
+
 ## How it compares
 
 | | dotmod | stow | chezmoi | yadm | home-manager |

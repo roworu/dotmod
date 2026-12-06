@@ -13,6 +13,20 @@ A dotfiles manager with modules, per-host profiles, reversible hooks and post-qu
 - secrets with age (post-quantum), as `{{KEY}}` placeholders or whole `.age` files
 - sandboxed `_hook.py` hooks for anything that is not a file
 
+## How it works
+
+```mermaid
+flowchart LR
+  toml["dotmod.toml<br>profile: modules, facts"] --> apply
+  mods["modules/&lt;name&gt;/<br>files, _&lt;os&gt;/, parts, _hook.py"] --> apply
+  sec["secrets.env.age, *.age"] -- "decrypted in memory" --> apply
+  apply["dotmod apply"] -- "plain file: symlink" --> home["$HOME"]
+  apply -- "secrets or conditions: rendered copy" --> home
+  apply -- "_hook.py install(), sandboxed" --> home
+  apply -- "records every change" --> state["state dir<br>~/.local/state/dotmod"]
+  state --> remove["dotmod remove"] -- "undoes exactly that" --> home
+```
+
 ## Install
 
 linux:
