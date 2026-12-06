@@ -5,7 +5,7 @@
 [secrets]
 file = "secrets.env.age"
 recipients = "recipients.txt"       # age1pq1... lines, committed
-identity = "~/.local/share/dotmod/identity.age"   # default; passphrase-protected, never in the repo
+identity = "~/.local/share/dotmod/identity.age"   # default, passphrase-protected, never in the repo
 
 [profiles.default]
 modules = ["git", "zsh"]
@@ -22,22 +22,22 @@ dotmod never links anything at a module's root that starts with `_`, nor `module
 
 # modules and os selection
 
-One module per app, not per os. Three tools, cheapest first:
+Make one module per app, not one per os. For os differences, use one of three tools, cheapest first:
 
 1. os overrides in `module.toml`.
 2. `_linux/`, `_macos/`, `_windows/` parts: files added on that os only. They replace a common
-   file with the same path. Pair with the app's own include mechanism.
+   file with the same path. Use them with the app's own include mechanism.
    A `_hook.py` there replaces the common one the same way (see [hooks](hooks.md)).
 3. inline condition blocks, for small differences in a file that can't include.
 
 ```toml
 # module.toml
 description = "ghostty terminal"
-platforms = ["linux", "macos", "windows"]  # default all; elsewhere skipped with a note
-requires = ["ghostty"]                     # binaries; `doctor` warns if missing
+platforms = ["linux", "macos", "windows"]  # default all, skipped elsewhere with a note
+requires = ["ghostty"]                     # binaries, `doctor` warns if missing
 depends = ["fonts"]                        # enabled along with this one
 conflicts = []
-root = "~/.config/ghostty"                 # default "~"; %VAR% is expanded
+root = "~/.config/ghostty"                 # default "~", %VAR% is expanded
 exclude = []                               # globs of common files to skip
 live = false                               # hook can't be sandboxed (see [hooks](hooks.md))
 network = false                            # hook may use the network

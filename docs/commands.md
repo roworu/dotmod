@@ -216,8 +216,8 @@ rekeyed modules/ssh/.ssh/config.age
 
 Two kinds of secrets:
 
-- `{{KEY}}` placeholders in a module file are rendered from `secrets.env.age` when the key exists,
-  decrypted in memory. The file becomes a rendered copy.
+- dotmod fills `{{KEY}}` placeholders in a module file from `secrets.env.age` when the key exists.
+  It decrypts the secrets in memory only. The file becomes a rendered copy.
 - A module file ending in `.age` is encrypted whole: `modules/ssh/.ssh/config.age` deploys to
   `~/.ssh/config` (mode 0600, placeholders still rendered).
 

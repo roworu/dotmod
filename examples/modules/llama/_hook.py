@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = "ggml-org/llama.cpp"
-TAG = None  # None builds the latest release; set a tag like "b13023" to pin one
+TAG = None  # None builds the latest release. Set a tag like "b13023" to pin one.
 DEST = Path.home() / ".local" / "share" / "llama.cpp"
 
 # DOTMOD_GPU is the `gpu` fact. Metal is on by default on macos, so "none" is enough there.

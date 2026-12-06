@@ -11,8 +11,8 @@
     dotmod --repo ~/dotfiles enable fonts
     ```
 
-A font is not a file in your repo. It lives on a release page. A hook can fetch it. The module has
-two files and nothing to link:
+A font is not a file in your repo. It lives on a release page, and a hook can fetch it. The module
+has two files and nothing to link:
 
 ```
 modules/fonts
@@ -36,8 +36,8 @@ modules/fonts
 --8<-- "examples/modules/fonts/_hook.py"
 ```
 
-A hook is two plain functions. `install()` makes the change. `uninstall()` undoes exactly that. The
-comments in the file explain each step.
+A hook is two plain functions: `install()` makes the change, and `uninstall()` undoes exactly that.
+The comments in the file explain each step.
 
 1. `install()` downloads the zip and checks its SHA-256. If the checksum differs, it stops and writes
    nothing.

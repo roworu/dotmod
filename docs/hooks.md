@@ -19,7 +19,7 @@ def uninstall() -> None:
         PLUGINS.parent.rmdir()
 ```
 
-A hook runs from a copy (a sandboxed hook even more so), so `__file__` is not the module. To read files
+A hook runs from a copy, sandboxed or not, so `__file__` is not in the module. To read files
 next to `_hook.py`, use `Path(os.environ["DOTMOD_MODULE_DIR"])`. It is the module's directory in the
 repo, read-only in the sandbox.
 
