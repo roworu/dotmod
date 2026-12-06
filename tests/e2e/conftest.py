@@ -1,6 +1,6 @@
 """e2e harness: drives the installed `dotmod` CLI as a black box against a throwaway $HOME.
 
-The tests encode docs/plan.md. Where the plan leaves the exact wording open, they assume:
+The tests encode docs/commands.md, docs/modules.md and docs/hooks.md. Where the docs leave the exact wording open, they assume:
 - exit code 0 = success (warnings included), non-zero = refused or failed; failures name the path/module/fact
 - `plan` prints one action per line: `+link <path>`, `~render <path>`, `-remove <path>`,
   `hook <module> install|uninstall`; a clean state prints none of those; `plan` never changes anything

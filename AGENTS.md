@@ -4,7 +4,7 @@ This file provides guidance to AI assistants when working with code in this repo
 
 ## What this is
 
-`dotmod`: a stdlib-only (python >=3.11, no dependencies) dotfiles manager. A dotfiles repo holds `dotmod.toml` + `modules/<name>/`; dotmod symlinks module files into `$HOME`, renders `{{KEY}}` secret placeholders and `*.age` files from age secrets, and runs per-module `_hook.py` files (plain `install()`/`uninstall()`, sandboxed and mirror-checked). `docs/commands.md`, `docs/modules.md` and `docs/hooks.md` document the user-facing behaviour (treat them as the spec; `README.md` is only the intro, install and comparison); `docs/plan.md` only lists open work (bundled age wheels, pypi release, `dotmod-example` repo) and known gaps.
+`dotmod`: a stdlib-only (python >=3.11, no dependencies) dotfiles manager. A dotfiles repo holds `dotmod.toml` + `modules/<name>/`; dotmod symlinks module files into `$HOME`, renders `{{KEY}}` secret placeholders and `*.age` files from age secrets, and runs per-module `_hook.py` files (plain `install()`/`uninstall()`, sandboxed and mirror-checked). `docs/commands.md`, `docs/modules.md` and `docs/hooks.md` document the user-facing behaviour (treat them as the spec; `README.md` is only the intro, install and comparison).
 
 ## Commands
 
