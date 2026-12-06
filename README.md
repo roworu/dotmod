@@ -36,6 +36,8 @@ dotmod apply
 
 ## docs
 
+Read them at <https://roworu.github.io/dotmod/>, or in `docs/`.
+
 - [commands](docs/commands.md): every command with examples and output
 - [repo layout, modules, facts](docs/modules.md)
 - [hooks](docs/hooks.md)
