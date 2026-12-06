@@ -2,18 +2,19 @@
 
 In the order you'd use them.
 
-Every command exits 0 on success and non-zero on failure (`!!! <reason>` on stderr), so it can be
-scripted; `status` exits 1 on drift.
+Every command exits 0 on success and non-zero on failure, with `!!! <reason>` on stderr, so you can
+script them. `status` exits 1 on drift.
 
 Global flags: `--repo PATH` (default: nearest `dotmod.toml` upwards), `--profile NAME`.
-Everything put into `$HOME` is recorded in `~/.local/state/dotmod` (`%LOCALAPPDATA%\dotmod` on
-windows) so removal takes away exactly that; a foreign file is never overwritten; edited copies are
-detected, not clobbered; no state lives in the repo.
+
+dotmod records everything it puts into `$HOME` in `~/.local/state/dotmod` (`%LOCALAPPDATA%\dotmod` on
+windows), so removal takes away exactly that. It never overwrites a foreign file. It detects edited
+copies and does not clobber them. No state lives in the repo.
 
 ## init
 
-Scaffold a dotfiles repo: `dotmod.toml`, an example module and a post-quantum age key. The key
-passphrase is printed once, save it. In a git repo it also adds `*.age diff=age` to
+Scaffold a dotfiles repo: `dotmod.toml`, an example module and a post-quantum age key. dotmod prints
+the key passphrase once. Save it. In a git repo it also adds `*.age diff=age` to
 `.gitattributes` and a local `diff.age.textconv`.
 
 ```
@@ -28,7 +29,7 @@ initialized /home/you/dotfiles
 
 ## new
 
-Scaffold `modules/<name>/` with a `module.toml`; `--hook` adds a `_hook.py` template.
+Scaffold `modules/<name>/` with a `module.toml`. `--hook` adds a `_hook.py` template.
 
 ```
 dotmod new zsh
@@ -77,13 +78,17 @@ hook     zsh install
     warning: zsh: install() writes ~/.config/zsh but uninstall() never mentions it
 ```
 
-`+link` new symlink, `~render` rendered or decrypted copy, `-remove` no longer wanted. A file that
-exists and isn't ours is reported as `!conflict <path> already exists and is not managed by dotmod`.
+- `+link`: new symlink
+- `~render`: rendered or decrypted copy
+- `-remove`: no longer wanted
+
+If a file exists and isn't ours, `plan` reports `!conflict <path> already exists and is not managed by dotmod`.
 
 ## apply
 
-Incremental: asks first, then undoes stale hooks, links files, installs changed hooks (last, so a
-failing hook can't skip linking). Refuses to overwrite a file dotmod doesn't manage.
+`apply` is incremental. It asks first, then undoes stale hooks, links files and installs changed
+hooks. Hooks go last, so a failing one can't skip linking. It refuses to overwrite a file dotmod
+doesn't manage.
 
 ```
 dotmod apply
@@ -102,11 +107,11 @@ Apply? [y/N] y
 >>> Done!
 ```
 
-Nothing to change prints `>>> Nothing to do`.
+If nothing needs to change, it prints `>>> Nothing to do`.
 
 ## status
 
-Report drift: missing/broken/replaced links and edited copies. Exits 1 if anything drifted.
+Report drift: missing, broken or replaced links, and edited copies. Exits 1 if anything drifted.
 
 ```
 dotmod status
@@ -116,7 +121,7 @@ dotmod status
 clean
 ```
 
-or, with exit code 1, one line per drifted path:
+If anything drifted, it exits 1 and prints one line per drifted path:
 
 ```
 missing  /home/you/.config/example/config
@@ -128,7 +133,7 @@ edited   /home/you/.ssh/config
 
 ## facts
 
-Set a fact for this machine (stored in `<state dir>/facts.toml`), see
+Set a fact for this machine. It is stored in `<state dir>/facts.toml`. See
 [facts and conditions](modules.md#facts-and-conditions).
 
 ```
@@ -143,8 +148,8 @@ Writes `"gpu" = "none"` to `<state dir>/facts.toml`.
 
 ## hook
 
-Run one module's hook by hand: `install`, `uninstall`, or `check` (install then uninstall over an
-empty temporary home, which must end up empty), see [hooks](hooks.md).
+Run one module's hook by hand: `install`, `uninstall` or `check`. `check` runs install, then
+uninstall, over an empty temporary home, which must end up empty. See [hooks](hooks.md).
 
 ```
 dotmod hook zsh install
@@ -161,9 +166,9 @@ uninstall removed  /tmp/tmp.x/home/.config/zsh
 uninstall removed  /tmp/tmp.x/home/.config/zsh/marker
 ```
 
-A path still there after `uninstall()` is reported as
+If a path is still there after `uninstall()`, dotmod reports
 `!! leftover: <path> created by install(), still there after uninstall()` and the exit code is 1.
-`install` / `uninstall` print `>>> Running zsh hook...` / `>>> Undoing zsh hook...`.
+`install` and `uninstall` print `>>> Running zsh hook...` and `>>> Undoing zsh hook...`.
 
 ## doctor
 
@@ -182,9 +187,9 @@ warning: module ghostty requires ghostty, not found
 ## keys
 
 Manage the age identity and recipients. Keys are post-quantum by default (`age-keygen -pq`,
-ML-KEM-768 + X25519) and the identity is passphrase-encrypted. age refuses to mix pq and classic
-recipients, so ssh/plugin keys need `[secrets] classic = true` (`doctor` warns). `rekey`
-re-encrypts every `.age` file; old ciphertext stays in git history, so after a leak rotate the
+ML-KEM-768 + X25519), and the identity is passphrase-encrypted. age refuses to mix pq and classic
+recipients, so ssh and plugin keys need `[secrets] classic = true` (`doctor` warns). `rekey`
+re-encrypts every `.age` file. Old ciphertext stays in git history, so after a leak, rotate the
 real credentials.
 
 ```
@@ -212,7 +217,7 @@ rekeyed modules/ssh/.ssh/config.age
 Two kinds of secrets:
 
 - `{{KEY}}` placeholders in a module file are rendered from `secrets.env.age` when the key exists,
-  decrypted in memory; the file becomes a rendered copy.
+  decrypted in memory. The file becomes a rendered copy.
 - A module file ending in `.age` is encrypted whole: `modules/ssh/.ssh/config.age` deploys to
   `~/.ssh/config` (mode 0600, placeholders still rendered).
 
@@ -224,9 +229,9 @@ dotmod secrets cat modules/ssh/.ssh/config.age     # print decrypted
 dotmod secrets pull ~/.ssh/config                  # take an edited deployed copy back into the repo
 ```
 
-`encrypt` prints `>>> encrypted modules/ssh/.ssh/config -> modules/ssh/.ssh/config.age`; `edit` with
-no file prints `encrypted -> secrets.env.age`; `edit` of a `.age` file is silent; `cat` writes the
-plaintext to stdout; `pull` prints:
+`encrypt` prints `>>> encrypted modules/ssh/.ssh/config -> modules/ssh/.ssh/config.age`. `edit` with
+no file prints `encrypted -> secrets.env.age`, and `edit` of a `.age` file is silent. `cat` writes the
+plaintext to stdout. `pull` prints:
 
 ```
 >>> pulled /home/you/.ssh/config -> /home/you/dotfiles/modules/ssh/.ssh/config.age
@@ -234,7 +239,7 @@ plaintext to stdout; `pull` prints:
 
 Decrypting asks for the identity passphrase on the tty.
 
-Example, a new module with a fully encrypted `~/.ssh/config`:
+Example: a new module with a fully encrypted `~/.ssh/config`:
 
 ```
 dotmod new ssh && dotmod enable ssh
