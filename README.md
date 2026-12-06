@@ -1,10 +1,19 @@
 # dotmod
 
-dotmod is a dotfiles manager with modules, per-host profiles, reversible hooks and post-quantum age
-secrets. It is "home-manager without nix". It is written in Python (>= 3.11) and uses only the
-standard library.
+A dotfiles manager with modules, per-host profiles, reversible hooks and post-quantum age secrets.
+"home-manager without nix", in one binary.
 
-## install
+**Docs:** <https://roworu.github.io/dotmod/>
+
+## Features
+
+- symlinks module files into `$HOME`, and `dotmod remove` undoes exactly that
+- one module per app, with `_linux/`, `_macos/` and `_windows/` parts
+- profiles per machine, and facts for `{{if}}` blocks
+- secrets with age (post-quantum), as `{{KEY}}` placeholders or whole `.age` files
+- sandboxed `_hook.py` hooks for anything that is not a file
+
+## Install
 
 linux:
 
@@ -20,41 +29,19 @@ curl -fsSL --create-dirs https://github.com/roworu/dotmod/releases/latest/downlo
 
 Run the same command again to update.
 
-`age` is bundled in the binary. To use your own, set `DOTMOD_AGE=/path/to/age`. It must be >= 1.3.0,
-and dotmod looks for `age-keygen` next to it. Sandboxed hooks also need `bwrap` (linux). To check,
-run `dotmod doctor` inside a repo.
-
-## quick start
+## Quick start
 
 ```
-dotmod init ~/dotfiles         # repo, example module, pq key (save the printed passphrase)
-dotmod new zsh                 # scaffold modules/zsh, put your files in it
+dotmod init ~/dotfiles   # save the printed passphrase
+cd ~/dotfiles
+dotmod new zsh           # put your files in modules/zsh
 dotmod enable zsh
-dotmod plan                    # diff desired vs state
+dotmod plan
 dotmod apply
 ```
 
-## docs
+See the [docs](https://roworu.github.io/dotmod/examples/) for examples.
 
-Read them at <https://roworu.github.io/dotmod/>, or in `docs/`.
+## Development
 
-- [commands](docs/commands.md): every command with examples and output
-- [repo layout, modules, facts](docs/modules.md)
-- [hooks](docs/hooks.md)
-- [development](docs/development.md)
-
-## how it compares
-
-| | dotmod | stow | chezmoi | yadm | home-manager |
-|---|---|---|---|---|---|
-| files in `$HOME` | symlinks | symlinks | copies | real files | symlinks |
-| templates | `{{if}}` blocks, facts | no | go templates | yes | nix |
-| secrets | age, post-quantum | no | age, gpg | gpg, age | add-ons |
-| scripts | sandboxed hooks | no | yes | bootstrap | yes |
-| undo | `dotmod remove` | `stow -D` | manual | manual | rollback |
-| needs | one binary | perl | one binary | git | nix |
-
-dotmod is the middle ground between stow and home-manager. It does more than stow (templates,
-secrets, hooks, profiles). Unlike home-manager, it does not install packages, and it has no nix learning curve.
-If you want reproducible package sets too, use home-manager. If you only need symlinks, stow is
-enough.
+See [docs/development.md](docs/development.md) and [CHANGELOG.md](CHANGELOG.md).
