@@ -2,12 +2,7 @@
 
 Each example is a working module that teaches one thing. The code on each page is the real file from
 the [`examples/`](https://github.com/roworu/dotmod/tree/main/examples) folder of the dotmod repo.
-Download a module into your own repo, enable it and change it. For example, `tmux`:
-
-```
-curl -fsSL https://github.com/roworu/dotmod/archive/main.tar.gz | tar -xz -C ~/dotfiles/modules --strip-components=3 dotmod-main/examples/modules/tmux
-dotmod --repo ~/dotfiles enable tmux
-```
+Each page has a command that downloads its module into your own repo and enables it.
 
 Read them in this order, from easy to complex. Each one builds on the one before.
 
