@@ -1,0 +1,12 @@
+[secrets]
+file = "secrets.env.age"
+recipients = "recipients.txt"
+
+[profiles.default]
+modules = ["tmux", "git", "ssh", "fonts", "zsh"]
+facts = { gpu = "none" }
+
+[profiles.workstation]
+extends = "default"
+modules = ["llama"]
+facts = { gpu = "cuda" }

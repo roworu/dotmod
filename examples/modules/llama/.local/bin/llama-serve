@@ -1,0 +1,3 @@
+#!/bin/sh
+# Serve a model on the cpu. Usage: llama-serve model.gguf
+exec "$HOME/.local/share/llama.cpp/llama-server" -m "$1" --port 8080

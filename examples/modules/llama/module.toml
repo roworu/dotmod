@@ -1,0 +1,8 @@
+description = "llama.cpp, built for this machine's gpu"
+platforms = ["linux", "macos"]
+requires = ["cmake"]
+network = true
+
+[[part]]
+dir = "_cuda"
+when = { gpu = "cuda" }
