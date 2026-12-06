@@ -1,5 +1,5 @@
-import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -8,9 +8,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-TAG = "b13023"
-URL = f"https://github.com/ggml-org/llama.cpp/archive/refs/tags/{TAG}.tar.gz"
-SHA256 = "528c750dcc75e5a91e1249e7a3466f31120bb61cefbaa99023fc453cb86fa5bb"
+REPO = "ggml-org/llama.cpp"
+TAG = None  # None builds the latest release; set a tag like "b13023" to pin one
 DEST = Path.home() / ".local" / "share" / "llama.cpp"
 
 # DOTMOD_GPU is the `gpu` fact. Metal is on by default on macos, so "none" is enough there.
@@ -23,18 +22,23 @@ def run(cmd: list) -> None:
     subprocess.run([str(c) for c in cmd], check=True)
 
 
+def latest_tag() -> str:
+    with urllib.request.urlopen(f"https://api.github.com/repos/{REPO}/releases/latest", timeout=60) as resp:
+        return json.load(resp)["tag_name"]
+
+
 def install() -> None:
     if GPU not in GPU_FLAGS:
         raise SystemExit(f"unknown gpu fact {GPU!r}, use one of {', '.join(GPU_FLAGS)}")
-    with urllib.request.urlopen(URL, timeout=60) as resp:
+    tag = TAG or latest_tag()
+    with urllib.request.urlopen(f"https://github.com/{REPO}/archive/refs/tags/{tag}.tar.gz", timeout=60) as resp:
         data = resp.read()
-    if hashlib.sha256(data).hexdigest() != SHA256:
-        raise SystemExit(f"checksum mismatch for {URL}")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+            top = tf.getnames()[0].split("/")[0]  # github drops a leading "v" from the tag here
             tf.extractall(work, filter="data")
-        src, build = work / f"llama.cpp-{TAG}", work / "build"
+        src, build = work / top, work / "build"
         run(["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=OFF",
              "-DLLAMA_OPENSSL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", *GPU_FLAGS[GPU]])
         run(["cmake", "--build", build, "-j", os.cpu_count() or 1, "--target", *BINARIES])

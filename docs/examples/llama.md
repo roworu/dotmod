@@ -79,7 +79,7 @@ dotmod gives every hook the facts as environment variables, named `DOTMOD_<NAME>
 
 Any other value stops the hook with a message. The hook also:
 
-- downloads one pinned release, `b13023`, and checks its SHA-256
+- asks GitHub for the latest release and downloads its source
 - builds in a temporary folder, so nothing but the two programs is left behind
 - copies `llama-server` and `llama-cli` to `~/.local/share/llama.cpp`
 - removes that folder in `uninstall()`
@@ -108,9 +108,19 @@ builds again with the new flag. The launcher script switches too.
     `uninstall()` removes the build. If a later `install()` fails, the old build is already gone.
     Run `dotmod hook llama check` first on a new machine.
 
+## Update to a new release
+
+The hook source does not change when llama.cpp makes a new release, so `apply` does not build
+again by itself. To build the latest release:
+
+```
+dotmod apply --force
+```
+
+`--force` re-runs every hook, not only this one.
+
 ## Make it your own
 
-- Change `TAG` and `SHA256` to use another release. Get the checksum with
-  `curl -fsSL <url> | sha256sum`.
+- To pin one release, set `TAG` to its name, like `"b13023"`, instead of asking GitHub.
 - Add a value, like `rocm`, to `GPU_FLAGS`. Add a `_rocm/` part with a `[[part]]` and
   `when = { gpu = "rocm" }` if it needs its own launcher.
