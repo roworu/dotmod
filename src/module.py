@@ -12,6 +12,8 @@ from dotmod.config import Config, DotmodError
 from dotmod.facts import Facts, current_os, text
 
 HOOK = "_hook.py"
+# tool caches that land in module dirs, never linked
+CACHE_DIRS = {"__pycache__", ".ruff_cache", ".mypy_cache", ".pytest_cache"}
 # module docs; only the one at the module root, vendored trees may ship their own README.md
 README = "README.md"
 OS_PARTS = {"linux": "_linux", "macos": "_macos", "windows": "_windows"}
@@ -36,7 +38,7 @@ class Module:
 def _walk(base: Path, part: str, files: dict, common: bool, exclude: list[str]) -> None:
     for src in sorted(base.rglob("*")):
         rel = src.relative_to(base)
-        if not src.is_file() or "__pycache__" in src.parts or src.name == HOOK:
+        if not src.is_file() or CACHE_DIRS.intersection(rel.parts) or src.name == HOOK:
             continue
         if common and (rel.parts[0].startswith("_") or rel.as_posix() in ("module.toml", README)
                        or any(fnmatch.fnmatch(rel.as_posix(), g) for g in exclude)):

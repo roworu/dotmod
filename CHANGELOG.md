@@ -1,5 +1,16 @@
 # changelog
 
+## 0.1.6
+
+- `plan` and `apply` show paths under `$HOME` as `~/...` and a changed hook as one `rerun` line
+- `apply --force` counts unchanged files on one line instead of listing each one
+- a hook's output is indented under its `install`/`undo` step
+- hook problems are listed last with their reason (`fonts undo: stray write to ...`), including hooks skipped because their undo failed
+- a failing hook's traceback shows only the hook's frames; a rejected stray write shows none
+- the note about hooks that ran subprocesses is printed once at the end
+- colors on a tty: red for problems, yellow for warnings (off with `NO_COLOR`)
+- tool caches (`.ruff_cache`, `.mypy_cache`, `.pytest_cache`) in modules are no longer linked
+
 ## 0.1.5
 
 - `dotmod --version` prints the version

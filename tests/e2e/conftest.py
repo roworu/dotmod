@@ -2,8 +2,10 @@
 
 The tests encode docs/commands.md, docs/modules.md and docs/hooks.md. Where the docs leave the exact wording open, they assume:
 - exit code 0 = success (warnings included), non-zero = refused or failed; failures name the path/module/fact
-- `plan` prints one action per line: `+link <path>`, `~render <path>`, `-remove <path>`,
-  `hook <module> install|uninstall`; a clean state prints none of those; `plan` never changes anything
+- `plan` prints one action per line: `+link <path>`, `~render <path>`, `-remove <path>` (paths under
+  $HOME as `~/...`), `hook <module> install|uninstall|rerun`; a clean state prints none of those;
+  `plan` never changes anything; `apply --force` counts unchanged files on one `=redo` line
+- hook problems come last as `<module> install|undo: <reason>` lines
 - `apply` asks `[y/N]` unless `--yes`; with no tty / EOF it aborts without changes
 - `keys init` prints the generated passphrase once as `passphrase: <value>`
 - the passphrase is asked by age on the tty ("passphrase" in the prompt)

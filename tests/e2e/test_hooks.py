@@ -515,7 +515,7 @@ def test_a_failing_hook_does_not_block_the_hooks_after_it(env):
     env.module("b", hook=hook("b"))
     env.use("a", "b")
     r = env.fail("apply", "--yes")
-    assert "boom" in r.out and "hook install failed: a" in r.out
+    assert "boom" in r.out and "a install:" in r.out
     assert marker(env, "b").exists()
 
 

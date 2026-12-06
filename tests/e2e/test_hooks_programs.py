@@ -59,7 +59,7 @@ def test_session_tool_that_cannot_reach_the_bus_fails_that_hook_only(env, toml):
     env.module("b", hook=hook("b"))
     env.use("a", "b")
     r = env.fail("apply", "--yes")
-    assert "hook install failed: a" in r.out and "systemctl" in r.out
+    assert "a install:" in r.out and "systemctl" in r.out
     assert marker(env, "b").exists() and not marker(env, "a").exists()
     # the broken hook is not recorded as installed: a fixed tool is picked up by the next apply
     shim(env, "systemctl", "#!/bin/sh\nexit 0\n")
@@ -71,14 +71,14 @@ def test_a_tool_missing_from_path_names_the_tool_not_dotmod(env):
     env.module("m", hook=tool_hook('"definitely-not-installed-xyz", "--go"', '"true"', name="m"), toml="live = true\n")
     env.use("m")
     r = env.fail("apply", "--yes")
-    assert "definitely-not-installed-xyz" in r.out and "hook install failed: m" in r.out
+    assert "definitely-not-installed-xyz" in r.out and "m install:" in r.out
 
 
 def test_a_tool_exiting_non_zero_fails_the_hook(env):
     shim(env, "updater", "#!/bin/sh\nexit 3\n")
     env.module("m", hook=tool_hook('"updater"', '"true"', name="m"), toml="live = true\n")
     env.use("m")
-    assert "hook install failed: m" in env.fail("apply", "--yes").out
+    assert "m install:" in env.fail("apply", "--yes").out
 
 
 # ---- git config from a hook while the module links a git file --------------------------------------
@@ -193,7 +193,7 @@ def test_unreachable_server_with_a_timeout_fails_fast(env):
     env.module("fonts", hook=hook_src, toml="network = true\nlive = true\n")
     env.use("fonts")
     r = env.fail("apply", "--yes", timeout=30)
-    assert "hook install failed: fonts" in r.out
+    assert "fonts install:" in r.out
 
 
 def test_download_without_network_true_fails_in_the_sandbox_with_the_reason(env, web, bwrap):

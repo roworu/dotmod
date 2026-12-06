@@ -66,7 +66,7 @@ def test_killed_second_hook_leaves_the_first_recorded_and_only_the_second_pendin
     env.use("a", "b")
     env.dm("apply", "--yes")
     r = env.ok("plan")
-    assert r.has("hook", "b install") and not r.has("hook", "a install")
+    assert r.has("hook", "b rerun") and not r.has("hook", "a")
 
 
 def test_killed_during_remove_is_finished_by_running_remove_again(env):

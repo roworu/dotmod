@@ -130,7 +130,7 @@ def test_hook_importing_a_helper_that_is_not_there_fails_naming_the_module(env):
     env.module("m", hook=probe_hook("import _missing_helper"), toml=LIVE)
     env.use("m")
     r = env.fail("apply", "--yes")
-    assert "_missing_helper" in r.out and "hook install failed: m" in r.out
+    assert "_missing_helper" in r.out and "m install:" in r.out
 
 
 # ---- what a hook writes: modes, symlinks, many files -------------------------------------------------
@@ -195,7 +195,7 @@ def test_a_hook_asking_for_input_gets_eof_and_fails_instead_of_hanging(env):
     env.module("m", hook=probe_hook('input("continue? ")'), toml=LIVE)
     env.use("m")
     r = env.fail("apply", "--yes", timeout=30)
-    assert "hook install failed: m" in r.out
+    assert "m install:" in r.out
 
 
 @pytest.mark.parametrize("code", [
@@ -212,7 +212,7 @@ def test_exit_calls_inside_a_hook(env, code):
     if "(0)" in code:
         assert r.ok
     else:
-        assert not r.ok and "hook install failed: m" in r.out
+        assert not r.ok and "m install:" in r.out
 
 
 def test_hook_with_a_syntax_error_is_reported_before_anything_runs(env):
@@ -227,7 +227,7 @@ def test_hook_with_the_wrong_signature_is_an_error_not_a_crash_of_dotmod(env):
     env.module("m", hook="def install(x):\n    pass\n\n\ndef uninstall():\n    pass\n", toml=LIVE)
     env.use("m")
     r = env.fail("apply", "--yes")
-    assert "Traceback" not in r.out.split("hook install failed")[0].split("Running m hook")[0]
+    assert "Traceback" not in r.out
     assert "m" in r.out
 
 
@@ -323,7 +323,7 @@ def test_failing_part_in_uninstall_is_reported_and_retried(env, toml, undone):
     env.apply()
     env.write(env.home / ".config/block-policies", "")
     r = env.fail("remove")
-    assert "policies: flatpak exited 1" in r.out and "hook undo failed: m" in r.out
+    assert "policies: flatpak exited 1" in r.out and "m undo:" in r.out
     parts = env.home / ".cache/parts"
     # a sandbox commits nothing from a failed hook, tracing can't roll back what already ran
     assert (parts / "css").exists() == (not undone) and (parts / "user.js").exists() == (not undone)

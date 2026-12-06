@@ -71,16 +71,18 @@ dotmod plan --fact gpu=cuda
 ```
 
 ```
-+link    /home/you/.config/example/config
-~render  /home/you/.ssh/config
--remove  /home/you/.config/old/config
++link    ~/.config/example/config
+~render  ~/.ssh/config
+-remove  ~/.config/old/config
 hook     zsh install
+hook     git rerun
     warning: zsh: install() writes ~/.config/zsh but uninstall() never mentions it
 ```
 
 - `+link`: new symlink
 - `~render`: rendered or decrypted copy
 - `-remove`: no longer wanted
+- `hook <module> install|uninstall|rerun`: rerun = undo, then install again (the hook or its facts changed)
 
 If a file exists and isn't ours, `plan` reports `!conflict <path> already exists and is not managed by dotmod`.
 
@@ -97,17 +99,41 @@ dotmod apply --force           # relink/rerender every file, rerun every hook
 dotmod apply --fact gpu=cuda
 ```
 
-The plan, then the prompt, then progress:
+The plan, then the prompt, then progress. A hook's own output is indented under its step:
 
 ```
-+link    /home/you/.config/example/config
++link    ~/.config/example/config
 hook     zsh install
 Apply? [y/N] y
->>> Running zsh hook...
+files    1 changed
+install  zsh
+         │ zsh plugins downloaded
 >>> Done!
 ```
 
+With `--force`, files that are already up to date are counted on one line
+(`=redo    52 unchanged files (--force)`), so the real changes stand out.
+
 If nothing needs to change, it prints `>>> Nothing to do`.
+
+Hook problems are listed last, one line each, and `apply` exits 1. A hook whose undo failed is
+not installed again. If a hook fails with an exception, its traceback shows only the hook's own
+frames.
+
+```
+undo     fonts
+         ✗ failed, see the end
+files    52 changed
+install  zsh
+skip     fonts install (its undo failed)
+
+!!! 2 hook problems:
+    fonts undo: stray write to ~/.local/share/fonts/Font.ttf (install() never touched it)
+    fonts install: skipped, its undo failed
+Fix the hook, then run `dotmod apply` again.
+```
+
+Hooks that ran subprocesses get one note at the end, since their writes aren't traced.
 
 ## status
 
@@ -168,7 +194,7 @@ uninstall removed  /tmp/tmp.x/home/.config/zsh/marker
 
 If a path is still there after `uninstall()`, dotmod reports
 `!! leftover: <path> created by install(), still there after uninstall()` and the exit code is 1.
-`install` and `uninstall` print `>>> Running zsh hook...` and `>>> Undoing zsh hook...`.
+`install` and `uninstall` print `install  zsh` and `undo     zsh`, and list problems last like `apply`.
 
 ## doctor
 
@@ -250,8 +276,9 @@ dotmod apply
 ```
 
 ```
-~render  /home/you/.ssh/config
+~render  ~/.ssh/config
 Apply? [y/N] y
+files    1 changed
 >>> Done!
 ```
 
@@ -265,6 +292,6 @@ dotmod remove
 
 ```
 >>> Removing managed files...
->>> Undoing zsh hook...
+undo     zsh
 >>> All modules removed!
 ```

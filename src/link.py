@@ -28,10 +28,29 @@ from dotmod.module import HOOK, Module
 from dotmod.secrets import PLACEHOLDER_RE
 
 AGE_SUFFIX = ".age"
+COLORS = {"red": "31", "yellow": "33", "dim": "2"}
 
 
 def log(msg: str) -> None:
     print(f">>> {msg}")
+
+
+def tilde(path: Path | str) -> str:
+    """Path with $HOME shown as ~."""
+    home, path = str(Path.home()), str(path)
+    return "~" + path[len(home):] if path == home or path.startswith(home + os.sep) else path
+
+
+def paint(text: str, color: str) -> str:
+    """ANSI color on a tty (not on windows or with NO_COLOR): red, yellow or dim."""
+    if sys.platform == "win32" or os.environ.get("NO_COLOR") or not sys.stdout.isatty():
+        return text
+    return f"\033[{COLORS[color]}m{text}\033[0m"
+
+
+def step(word: str, what: str) -> None:
+    """One progress line of apply/remove: `undo     zsh`."""
+    print(f"{word:<8} {what}", flush=True)
 
 
 @dataclass
@@ -54,6 +73,7 @@ class Action:
     dst: Path
     note: str = ""
     item: Item | None = None
+    forced: bool = False  # already up to date, redone only because of --force
 
 
 @dataclass
@@ -213,7 +233,7 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
         elif item.kind == "link":
             if rec["kind"] == "link" and _link_ok(dst, item.src):
                 if force:
-                    actions.append(Action(op, dst, note, item))
+                    actions.append(Action(op, dst, note, item, forced=True))
                 continue
             if _ours(dst, rec):
                 actions.append(Action(op, dst, note, item))
@@ -224,7 +244,7 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
                 current = _sha(dst.read_bytes())
                 if current == item.hash:
                     if force:
-                        actions.append(Action(op, dst, note, item))
+                        actions.append(Action(op, dst, note, item, forced=True))
                     continue
                 edited = rec["kind"] == "link" or current != rec["hash"]
                 actions.append(Action(op, dst, " ".join(filter(None, [
@@ -242,15 +262,19 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
 
 
 def print_plan(plan: Plan) -> None:
-    """Print one line per planned action."""
+    """Print one line per real change; files redone only by --force are just counted."""
     for a in plan.actions:
-        print(f"{a.op:<8} {a.dst} {a.note}".rstrip())
+        if not a.forced:
+            print(f"{a.op:<8} {tilde(a.dst)} {a.note}".rstrip())
+    if forced := sum(a.forced for a in plan.actions):
+        print(f"=redo    {forced} unchanged file{'s' * (forced > 1)} (--force)")
     for f in plan.hooks_uninstall:
-        print(f"hook     {f} uninstall")
+        print(f"hook     {f} {'rerun' if f in plan.hooks_install else 'uninstall'}")
     for f in plan.hooks_install:
-        print(f"hook     {f} install")
+        if f not in plan.hooks_uninstall:
+            print(f"hook     {f} install")
     for c in plan.conflicts:
-        print(f"!conflict {c} already exists and is not managed by dotmod")
+        print(paint(f"!conflict {tilde(c)} already exists and is not managed by dotmod", "red"))
 
 
 def _prune_dirs(state: dict, dst: Path) -> None:

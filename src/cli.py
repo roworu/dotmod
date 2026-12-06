@@ -11,8 +11,8 @@ from dotmod import hooks, keys, scaffold, secrets
 from dotmod.config import Config, DotmodError, edit_profile_modules, load
 from dotmod.facts import Facts, set_machine_fact
 from dotmod.module import load_module, resolve
-from dotmod.link import (Item, Plan, apply_files, desired_items, drift, log, make_plan, print_plan,
-                         pull, unlink_modules)
+from dotmod.link import (Item, Plan, apply_files, desired_items, drift, log, make_plan, paint, print_plan,
+                         pull, step, unlink_modules)
 
 
 def elevate_if_needed() -> None:
@@ -79,11 +79,14 @@ def apply(cfg: Config, facts: Facts, yes: bool, force: bool = False) -> None:
 
     failed = hooks.uninstall_hooks(cfg, facts.env(), p.hooks_uninstall)
     apply_files(cfg, p, items)
+    if p.actions:
+        step("files", f"{len(p.actions)} changed")
     # last, so a failing hook can't skip linking; a hook whose undo failed isn't reinstalled
     bad = hooks.install_hooks(cfg, facts.env(), [h for h in p.hooks_install if h not in failed], opts)
-    if failed or bad:
-        sys.exit("\n".join(f"!!! hook {what} failed: " + ", ".join(names)
-                           for what, names in (("undo", failed), ("install", bad)) if names))
+    skipped = [h for h in p.hooks_install if h in failed]
+    for h in skipped:
+        step("skip", f"{h} install (its undo failed)")
+    report(failed, bad, skipped, "dotmod apply")
     print(">>> Done!")
 
 
@@ -92,9 +95,24 @@ def remove(cfg: Config, facts: Facts) -> None:
     log("Removing managed files...")
     failed = hooks.uninstall_hooks(cfg, facts.env())
     unlink_modules(cfg)
-    if failed:
-        sys.exit("!!! hook undo failed: " + ", ".join(failed))
+    report(failed, {}, [], "dotmod remove")
     log("All modules removed!")
+
+
+def report(undo: dict[str, list[str]], install: dict[str, str], skipped: list[str], again: str) -> None:
+    """Print the subprocess note, then every hook problem last where it's seen, and exit 1 if any."""
+    if hooks.UNTRACED:
+        print(paint(f"note: {', '.join(sorted(hooks.UNTRACED))} ran subprocesses, whose writes aren't "
+                    "traced: check them with `dotmod hook <module> check`", "yellow"))
+    lines = [f"{h} undo: {p}" for h, ps in undo.items() for p in ps]
+    lines += [f"{h} install: {why}" for h, why in install.items()]
+    lines += [f"{h} install: skipped, its undo failed" for h in skipped]
+    if lines:
+        sys.stdout.flush()
+        n = len(lines)
+        sys.exit("\n".join([paint(f"\n!!! {n} hook problem{'s' * (n > 1)}:", "red"),
+                            *(f"    {line}" for line in lines),
+                            f"Fix the hook, then run `{again}` again."]))
 
 
 def main() -> None:
@@ -134,6 +152,7 @@ def main() -> None:
     sec.add_argument("action", choices=["edit", "encrypt", "cat", "pull"])
     sec.add_argument("file", type=Path, nargs="?", help="module file (edit: .age file, default the env secrets)")
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors="replace")  # hook output and │ on a non-utf8 console
     try:
         run(args, parser)
     except DotmodError as exc:
@@ -200,11 +219,10 @@ def hook_command(cfg: Config, facts: Facts, name: str, action: str) -> None:
     if not mod.hooks:
         raise DotmodError(f"module {name!r} has no hook")
     opts = {h: hooks.options(mod) for h in mod.hooks}
+    again = f"dotmod hook {name} {action}"
     if action == "install":
-        if hooks.install_hooks(cfg, facts.env(), mod.hooks, opts):
-            sys.exit(1)
+        report({}, hooks.install_hooks(cfg, facts.env(), mod.hooks, opts), [], again)
     elif action == "uninstall":
-        if hooks.uninstall_hooks(cfg, facts.env(), mod.hooks):
-            sys.exit(1)
+        report(hooks.uninstall_hooks(cfg, facts.env(), mod.hooks), {}, [], again)
     elif not all([hooks.check(cfg, h, facts.env(), opts[h]) for h in mod.hooks]):
         sys.exit(1)

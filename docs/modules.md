@@ -18,7 +18,7 @@ facts = { gpu = "cuda" }
 
 `modules/<name>/` mirrors `$HOME` (or `root` from `module.toml`), and dotmod symlinks its files there.
 dotmod never links anything at a module's root that starts with `_`, nor `module.toml` or the root
-`README.md`.
+`README.md`. Tool caches (`__pycache__`, `.ruff_cache`, `.mypy_cache`, `.pytest_cache`) are skipped anywhere.
 
 # modules and os selection
 

@@ -22,17 +22,32 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotmod.config import Config, DotmodError
-from dotmod.link import _hook_digest, _hooks_state, _write_hooks, log
+from dotmod.link import _hook_digest, _hooks_state, _write_hooks, paint, step, tilde
 from dotmod.module import HOOK, Module
+
+# prints an exception's traceback from the first frame in the hook file on, without the runner's frames
+SHOW = """
+def show(e):
+    import traceback
+    tb = e.__traceback__
+    while tb and tb.tb_frame.f_code.co_filename != sys.argv[1]:
+        tb = tb.tb_next
+    traceback.print_exception(type(e), e, tb)
+"""
 
 # imports a hook file and calls its install() or uninstall()
 RUNNER = """
 import importlib.util, sys
 sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("dotmod_hook", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-getattr(mod, sys.argv[2])()
+""" + SHOW + """
+try:
+    spec = importlib.util.spec_from_file_location("dotmod_hook", sys.argv[1])
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    getattr(mod, sys.argv[2])()
+except Exception as e:
+    show(e)
+    sys.exit(1)
 """
 
 # like RUNNER, but records writes under $HOME; uninstall may only touch `allowed` (None = no check)
@@ -43,6 +58,7 @@ script, action, out, allowed_json, home = sys.argv[1:6]
 allowed = None if allowed_json == "null" else set(json.loads(allowed_json))
 touched, strays, state = [], [], {"sub": False, "on": True}
 WRITE = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
+""" + SHOW + """
 
 
 def note(op, path, is_dir=False):
@@ -82,10 +98,10 @@ try:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     getattr(mod, action)()
-except BaseException:
-    import traceback
-    traceback.print_exc()
+except BaseException as e:
     code = 1
+    if not strays:  # dotmod reports strays itself
+        show(e)
 state["on"] = False
 with open(out, "w") as f:
     json.dump({"touched": touched, "strays": strays, "sub": state["sub"]}, f)
@@ -205,6 +221,24 @@ class Outcome:
     changes: list[dict] = field(default_factory=list)  # {"path", "op", "dir"}
     strays: list[str] = field(default_factory=list)
     sub: bool = False
+    tail: str = ""  # last line the hook printed, usually the error
+
+
+# hooks that ran subprocesses (whose writes aren't traced), reported once at the end
+UNTRACED: set[str] = set()
+OUT_PREFIX = "         │ "
+
+
+def _run(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> tuple[int, str]:
+    """Run a hook process with its output indented under dotmod's; returns exit code and last line."""
+    tail = ""
+    with subprocess.Popen(cmd, env={**env, "PYTHONUNBUFFERED": "1"}, cwd=cwd,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+        for raw in proc.stdout:
+            line = raw.decode("utf-8", "replace").rstrip()
+            print(paint(OUT_PREFIX, "dim") + line, flush=True)
+            tail = line.strip() or tail
+    return proc.returncode, tail
 
 
 @dataclass
@@ -320,12 +354,12 @@ def _trace(script: Path, action: str, env: dict[str, str], allowed: list[str] | 
     fd, out = tempfile.mkstemp()
     os.close(fd)
     try:
-        rc = subprocess.run([_python(), "-P", "-c", TRACER, str(script), action, out,
-                             json.dumps(allowed), str(home)], env={**_environ(), **env}).returncode
+        rc, tail = _run([_python(), "-P", "-c", TRACER, str(script), action, out,
+                         json.dumps(allowed), str(home)], {**_environ(), **env})
         data = json.loads(Path(out).read_text() or "{}")
     finally:
         os.unlink(out)
-    return Outcome(rc, data.get("touched", []), data.get("strays", []), data.get("sub", False))
+    return Outcome(rc, data.get("touched", []), data.get("strays", []), data.get("sub", False), tail)
 
 
 def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: dict,
@@ -342,11 +376,10 @@ def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: d
         for d in _hidden(cfg, home):
             mounts += ["--tmpfs", d]
         t0 = time.time_ns()
-        rc = subprocess.run(_bwrap(home, script, action, bool(opts.get("network")), mounts,
-                                  env["DOTMOD_MODULE_DIR"]),
-                            env={**_environ(), **env, "TMPDIR": "/tmp"}).returncode
+        rc, tail = _run(_bwrap(home, script, action, bool(opts.get("network")), mounts,
+                               env["DOTMOD_MODULE_DIR"]), {**_environ(), **env, "TMPDIR": "/tmp"})
         if rc:
-            return Outcome(rc)
+            return Outcome(rc, tail=tail)
         entries = _scan(upper, home)
         out = Outcome(0, [{"path": str(home / e.rel), "op": e.op, "dir": e.kind == "dir"} for e in entries])
         if allowed is not None and action == "uninstall":
@@ -383,40 +416,38 @@ def _forget(cfg: Config, folder: str) -> None:
         pass
 
 
-def _note_subprocess(folder: str, out: Outcome) -> None:
-    if out.sub:
-        print(f"    note: {folder} ran subprocesses; their writes aren't traced, "
-              f"see `dotmod hook {folder} check`")
-
-
 def warn_lint(folder: str, script: Path) -> None:
     """Print static lint warnings for one hook."""
     for w in lint(script):
-        print(f"    warning: {folder}: {w}")
+        print(paint(f"    warning: {folder}: {w}", "yellow"))
 
 
-def install_hooks(cfg: Config, env: dict[str, str], folders: list[str], opts: dict[str, dict]) -> list[str]:
+def _failed() -> None:
+    print(paint(f"{'':<8} ✗ failed, see the end", "red"))
+
+
+def install_hooks(cfg: Config, env: dict[str, str], folders: list[str], opts: dict[str, dict]) -> dict[str, str]:
     """Run install() for these hooks; the touched set and source are stored for the undo.
 
-    A failing hook doesn't stop the others; returns the folders that failed.
+    A failing hook doesn't stop the others; returns why each failed hook failed.
     """
     recorded = _hooks_state(cfg)
-    failed: list[str] = []
+    failed: dict[str, str] = {}
     for folder in folders:
         try:
             _install_one(cfg, env, folder, opts.get(folder, {}), recorded)
         except DotmodError as exc:
-            print(f"    !!! {exc}")
-            failed.append(folder)
+            _failed()
+            failed[folder] = str(exc)
     return failed
 
 
 def _install_one(cfg: Config, env: dict[str, str], folder: str, o: dict, recorded: dict[str, str]) -> None:
     """Run and record one hook's install()."""
     script = cfg.modules_dir / folder / HOOK
+    step("install", folder)
     validate(folder, script)
     warn_lint(folder, script)
-    log(f"Running {folder} hook...")
     traced = o.get("live") or not sandbox_ok()
     if traced:  # writes happen as it runs, so record first: a failing hook is still undone
         recorded[folder] = ""  # never matches a digest, so a failure is undone and retried
@@ -426,9 +457,10 @@ def _install_one(cfg: Config, env: dict[str, str], folder: str, o: dict, recorde
             "leftover": []}
     if traced:
         _save(cfg, folder, script, meta)
-    _note_subprocess(folder, out)
+    if out.sub:
+        UNTRACED.add(folder)
     if out.rc:
-        raise DotmodError(f"hook {folder}: install() failed")
+        raise DotmodError(out.tail or "install() failed")
     _save(cfg, folder, script, meta)
     recorded[folder] = _hook_digest(cfg, folder, env) or ""
     _write_hooks(cfg, recorded)
@@ -462,31 +494,30 @@ def uninstall_hooks(cfg: Config, env: dict[str, str], folders: list[str] | None 
         # a stored source that left things behind is replaced by the (presumably fixed) repo one
         script = repo if repo.is_file() and (not stored.is_file() or (rec or {}).get("leftover")) else stored
         if not script.is_file():
-            print(f"    !!! no source for {folder} found - skipping its undo")
+            print(paint(f"    warning: no source for {folder} found - skipping its undo", "yellow"))
             recorded.pop(folder, None)
             _write_hooks(cfg, recorded)
             continue
-        log(f"Undoing {folder} hook...")
+        step("undo", folder)
         problems: list[str] = []
         allowed = [t["path"] for t in rec["touched"]] if rec else None
         try:
             out = execute(cfg, script, "uninstall", _hook_env(cfg, folder, env), rec or {}, allowed)
             if out.strays and script == stored and repo.is_file() and repo.read_bytes() != stored.read_bytes():
                 # a rejected stored undo would fail forever: try the repo source, same checks
-                log(f"Retrying {folder} undo with the repo source...")
+                step("", "retrying with the repo's _hook.py")
                 out = execute(cfg, repo, "uninstall", _hook_env(cfg, folder, env), rec or {}, allowed)
-            _note_subprocess(folder, out)
-            problems += [f"stray: {folder} uninstall() touched {p}, which install() never touched"
-                         for p in out.strays]
+            if out.sub:
+                UNTRACED.add(folder)
+            problems += [f"stray write to {tilde(p)} (install() never touched it)" for p in out.strays]
             if out.rc and not out.strays:
-                problems.append(f"{folder} uninstall() failed")
+                problems.append(out.tail or "uninstall() failed")
             left = _leftovers(rec) if rec and not out.rc and not out.strays else []
-            problems += [f"leftover: {p} created by install(), still there after uninstall()" for p in left]
+            problems += [f"leftover {tilde(p)} (install() created it, uninstall() left it)" for p in left]
         except (DotmodError, OSError) as exc:
-            problems.append(f"{folder} undo failed: {exc}")
+            problems.append(str(exc))
         if problems:
-            for p in problems:
-                print(f"    !!! {p}")
+            _failed()
             failed[folder] = problems
             if rec and any(p.startswith("leftover") for p in problems):
                 rec["leftover"] = left
@@ -517,7 +548,7 @@ def preview(cfg: Config, env: dict[str, str], folders: list[str], opts: dict[str
         if out.rc:
             print(f"    {folder}: preview failed (install() raised)")
         for c in out.changes:
-            print(f"    {c['op']:<8} {c['path']}")
+            print(f"    {c['op']:<8} {tilde(c['path'])}")
 
 
 # ---- round trip on a fresh home ------------------------------------------------------------
@@ -555,8 +586,7 @@ def check(cfg: Config, folder: str, env: dict[str, str], opts: dict) -> bool:
                              str(cfg.modules_dir / folder))
             else:
                 cmd = [_python(), "-P", "-c", RUNNER, str(script), action]
-            rc = subprocess.run(cmd, env={**fake, **({"TMPDIR": "/tmp"} if sandboxed else {})},
-                                cwd=home).returncode
+            rc, _ = _run(cmd, {**fake, **({"TMPDIR": "/tmp"} if sandboxed else {})}, home)
             if rc:
                 print(f"!! {action}() failed")
                 return False

@@ -81,7 +81,7 @@ def test_enable_is_idempotent(env):
     env.use("plain")
     env.ok("enable", "git")
     env.ok("enable", "git")
-    assert env.ok("plan").plan().count(("+link", str(env.home / ".gitconfig"))) <= 1
+    assert env.ok("plan").plan().count(("+link", "~/.gitconfig")) <= 1
 
 
 def test_enable_unknown_module_fails(env):

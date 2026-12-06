@@ -1,4 +1,5 @@
 import importlib.metadata
+import re
 import subprocess
 import sys
 
@@ -68,8 +69,8 @@ def test_force_relinks_files_and_reruns_hooks(env):
     env.use("m")
     env.apply()
     r = env.apply("--force")
-    assert r.has("+link", ".f") and r.has("hook", "uninstall") and r.has("hook", "install")
-    assert "Undoing m hook" in r.out and "Running m hook" in r.out
+    assert "1 unchanged file (--force)" in r.out and r.has("hook", "m rerun")
+    assert re.search(r"^undo\s+m$", r.out, re.M) and re.search(r"^install\s+m$", r.out, re.M)
     assert env.is_link_to_repo(".f", "m")
     assert (env.home / ".cache/count/calls").read_text() == "install\n"
 
@@ -78,8 +79,10 @@ def test_force_rerenders_secret_files(env):
     env.use("templated")
     env.with_keys({"API_TOKEN": "tok-123", "HOST": "example.org"})
     env.apply(passphrase=True)
+    app = env.home / ".config/templated/app.toml"
+    before = app.stat().st_mtime_ns
     r = env.apply("--force", passphrase=True)
-    assert r.has("~render", ".config/templated/app.toml")
+    assert "unchanged files (--force)" in r.out and app.stat().st_mtime_ns > before
 
 
 def test_force_still_refuses_to_overwrite_foreign_files(env):
