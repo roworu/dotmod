@@ -186,8 +186,9 @@ def _hook_digest(cfg: Config, folder: str, env: dict[str, str]) -> str | None:
     return _sha(script.read_bytes() + json.dumps(env, sort_keys=True).encode()) if script.is_file() else None
 
 
-def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: dict[str, str]) -> Plan:
-    """Diff desired items and hooks against state; touches nothing."""
+def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: dict[str, str],
+              force: bool = False) -> Plan:
+    """Diff desired items and hooks against state; touches nothing. force redoes everything we own."""
     files = read_state(cfg)["files"]
     actions: list[Action] = []
     conflicts: list[Path] = []
@@ -211,6 +212,8 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
             actions.append(Action(op, dst, note, item))
         elif item.kind == "link":
             if rec["kind"] == "link" and _link_ok(dst, item.src):
+                if force:
+                    actions.append(Action(op, dst, note, item))
                 continue
             if _ours(dst, rec):
                 actions.append(Action(op, dst, note, item))
@@ -220,6 +223,8 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
             if dst.is_file() and not dst.is_symlink():
                 current = _sha(dst.read_bytes())
                 if current == item.hash:
+                    if force:
+                        actions.append(Action(op, dst, note, item))
                     continue
                 edited = rec["kind"] == "link" or current != rec["hash"]
                 actions.append(Action(op, dst, " ".join(filter(None, [
@@ -231,7 +236,7 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
 
     recorded = _hooks_state(cfg)
     enabled = {f: d for f in hook_keys if (d := _hook_digest(cfg, f, env))}
-    install = [f for f, d in enabled.items() if recorded.get(f) != d]
+    install = [f for f, d in enabled.items() if force or recorded.get(f) != d]
     uninstall = [f for f in recorded if f not in enabled or f in install]
     return Plan(actions, conflicts, uninstall, install)
 

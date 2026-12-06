@@ -4,6 +4,7 @@ import argparse
 import subprocess
 import sys
 import tempfile
+from importlib.metadata import version
 from pathlib import Path
 
 from dotmod import hooks, keys, scaffold, secrets
@@ -36,14 +37,14 @@ def elevate_if_needed() -> None:
     sys.exit(result.returncode)
 
 
-def _plan(cfg: Config, facts: Facts) -> tuple[Plan, dict[str, Item], dict[str, dict]]:
+def _plan(cfg: Config, facts: Facts, force: bool = False) -> tuple[Plan, dict[str, Item], dict[str, dict]]:
     modules, notes = resolve(cfg, facts)
     items = desired_items(cfg, modules, facts, secrets.decrypt(cfg))
     for note in notes:
         print(note)
     facts.print_probes()
     opts = {h: hooks.options(m) for m in modules for h in m.hooks}
-    return make_plan(cfg, items, list(opts), facts.env()), items, opts
+    return make_plan(cfg, items, list(opts), facts.env(), force), items, opts
 
 
 def plan(cfg: Config, facts: Facts) -> None:
@@ -55,10 +56,13 @@ def plan(cfg: Config, facts: Facts) -> None:
     hooks.preview(cfg, facts.env(), p.hooks_install, opts)
 
 
-def apply(cfg: Config, facts: Facts, yes: bool) -> None:
-    """Incremental: undo changed/disabled hooks and files, link what's missing, run new hooks."""
+def apply(cfg: Config, facts: Facts, yes: bool, force: bool = False) -> None:
+    """Incremental: undo changed/disabled hooks and files, link what's missing, run new hooks.
+
+    force relinks/rerenders every managed file and reruns every hook.
+    """
     elevate_if_needed()
-    p, items, opts = _plan(cfg, facts)
+    p, items, opts = _plan(cfg, facts, force)
     print_plan(p)
     if p.conflicts:
         sys.exit("!!! refusing to overwrite files dotmod doesn't manage")
@@ -95,6 +99,7 @@ def remove(cfg: Config, facts: Facts) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="dotmod")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version('dotmod')}")
     parser.add_argument("--repo", type=Path, help="dotfiles repo (default: nearest dotmod.toml upwards)")
     parser.add_argument("--profile", help="profile name (default: hostname, else 'default')")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -104,6 +109,7 @@ def main() -> None:
         p.add_argument("--fact", action="append", default=[], metavar="NAME=VALUE",
                        help="set a fact for this run")
     ap.add_argument("--yes", "-y", action="store_true", help="don't ask for confirmation")
+    ap.add_argument("--force", action="store_true", help="relink/rerender every file and rerun every hook")
     sub.add_parser("init", help="scaffold a dotfiles repo").add_argument("path", type=Path, nargs="?",
                                                                          default=Path.cwd())
     nw = sub.add_parser("new", help="scaffold a module")
@@ -164,7 +170,7 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
     elif args.command == "plan":
         plan(cfg, Facts(cfg, args.fact))
     elif args.command == "apply":
-        apply(cfg, Facts(cfg, args.fact), args.yes)
+        apply(cfg, Facts(cfg, args.fact), args.yes, args.force)
     elif args.command == "remove":
         remove(cfg, Facts(cfg, []))
     elif args.command == "keys":

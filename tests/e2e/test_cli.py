@@ -2,6 +2,8 @@ import importlib.metadata
 import subprocess
 import sys
 
+from conftest import counting_hook
+
 COMMANDS = ["init", "new", "enable", "disable", "plan", "apply", "status", "doctor", "remove",
             "keys", "secrets", "hook", "facts"]
 
@@ -47,3 +49,42 @@ def test_apply_prompt_yes_applies(env):
     env.use("plain")
     env.ok("apply", answers=[(r"\[y/N\]", "y")])
     assert env.is_link_to_repo(".config/plain/config", "plain")
+
+
+def test_version_flag_prints_the_installed_version(env):
+    r = env.ok("--version", profile=None)
+    assert importlib.metadata.version("dotmod") in r.out
+
+
+def test_apply_without_force_has_nothing_to_do_after_apply(env):
+    env.module("m", {".f": "x"}, hook=counting_hook())
+    env.use("m")
+    env.apply()
+    assert ">>> Nothing to do" in env.apply().out
+
+
+def test_force_relinks_files_and_reruns_hooks(env):
+    env.module("m", {".f": "x"}, hook=counting_hook())
+    env.use("m")
+    env.apply()
+    r = env.apply("--force")
+    assert r.has("+link", ".f") and r.has("hook", "uninstall") and r.has("hook", "install")
+    assert "Undoing m hook" in r.out and "Running m hook" in r.out
+    assert env.is_link_to_repo(".f", "m")
+    assert (env.home / ".cache/count/calls").read_text() == "install\n"
+
+
+def test_force_rerenders_secret_files(env):
+    env.use("templated")
+    env.with_keys({"API_TOKEN": "tok-123", "HOST": "example.org"})
+    env.apply(passphrase=True)
+    r = env.apply("--force", passphrase=True)
+    assert r.has("~render", ".config/templated/app.toml")
+
+
+def test_force_still_refuses_to_overwrite_foreign_files(env):
+    env.module("m", {".f": "x"})
+    env.use("m")
+    env.write(env.home / ".f", "mine")
+    env.fail("apply", "--yes", "--force")
+    assert (env.home / ".f").read_text() == "mine"

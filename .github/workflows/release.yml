@@ -37,7 +37,7 @@ jobs:
         run: |
           echo "from dotmod.cli import main; main()" > entry.py
           (cd tools/age && go build -o ../../age-bin/ filippo.io/age/cmd/age filippo.io/age/cmd/age-keygen)
-          pyinstaller --onefile --name dotmod \
+          pyinstaller --onefile --name dotmod --copy-metadata dotmod \
             --add-binary "age-bin/age${{ matrix.ext }}${{ matrix.sep }}bin" \
             --add-binary "age-bin/age-keygen${{ matrix.ext }}${{ matrix.sep }}bin" entry.py
           mkdir out

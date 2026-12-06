@@ -1,5 +1,10 @@
 # changelog
 
+## 0.1.5
+
+- `dotmod --version` prints the version
+- `dotmod apply --force` relinks and rerenders every managed file and reruns every hook
+
 ## 0.1.4
 
 - release binaries find a working system `python3` for hooks again: the version check (and the `bwrap` probe) now run with the user's `LD_LIBRARY_PATH`, not the bundle's

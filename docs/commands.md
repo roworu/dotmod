@@ -88,6 +88,7 @@ failing hook can't skip linking). Refuses to overwrite a file dotmod doesn't man
 ```
 dotmod apply
 dotmod apply --yes             # no prompt
+dotmod apply --force           # relink/rerender every file, rerun every hook
 dotmod apply --fact gpu=cuda
 ```
 
