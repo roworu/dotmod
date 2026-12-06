@@ -47,17 +47,17 @@ lowest to highest priority:
 
 ## Use 1: a different file
 
-`.local/bin/llama-serve`:
+=== "common"
 
-```sh
---8<-- "examples/modules/llama/.local/bin/llama-serve"
-```
+    ```sh
+    --8<-- "examples/modules/llama/.local/bin/llama-serve"
+    ```
 
-`_cuda/.local/bin/llama-serve`:
+=== "_cuda"
 
-```sh
---8<-- "examples/modules/llama/_cuda/.local/bin/llama-serve"
-```
+    ```sh
+    --8<-- "examples/modules/llama/_cuda/.local/bin/llama-serve"
+    ```
 
 With `gpu = "cuda"`, `~/.local/bin/llama-serve` is the second script. It adds `-ngl 99`, which puts
 every layer on the gpu. With any other value, it is the first one.

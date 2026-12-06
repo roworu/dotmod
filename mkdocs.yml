@@ -6,17 +6,26 @@ repo_name: roworu/dotmod
 edit_uri: edit/main/docs/
 
 theme:
-  name: mkdocs
-  highlightjs: true
-  hljs_languages: [toml]
+  name: material
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: black
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: white
 
 markdown_extensions:
   - admonition
   - tables
   - toc: {permalink: true}
-  - pymdownx.highlight: {use_pygments: false}
+  - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.snippets: {base_path: ["."], check_paths: true}
+  - pymdownx.tabbed: {alternate_style: true}
 
 nav:
   - Home: index.md

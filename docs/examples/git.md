@@ -36,23 +36,23 @@ different on each os.
 dotmod uses the folder that matches the os it runs on. It links that folder's files as if they sat
 in the module root.
 
-`_linux/.config/git/os`:
+=== "_linux"
 
-```
---8<-- "examples/modules/git/_linux/.config/git/os"
-```
+    ```
+    --8<-- "examples/modules/git/_linux/.config/git/os"
+    ```
 
-`_macos/.config/git/os`:
+=== "_macos"
 
-```
---8<-- "examples/modules/git/_macos/.config/git/os"
-```
+    ```
+    --8<-- "examples/modules/git/_macos/.config/git/os"
+    ```
 
-`_windows/.config/git/os`:
+=== "_windows"
 
-```
---8<-- "examples/modules/git/_windows/.config/git/os"
-```
+    ```
+    --8<-- "examples/modules/git/_windows/.config/git/os"
+    ```
 
 ## Try it
 
