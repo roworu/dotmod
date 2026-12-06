@@ -1,7 +1,8 @@
 # dotmod
 
-A dotfiles manager: modules, per-host profiles, reversible hooks and post-quantum age secrets,
-"home-manager without nix". Python >= 3.11 sources, standard library only.
+dotmod is a dotfiles manager with modules, per-host profiles, reversible hooks and post-quantum age
+secrets. It is "home-manager without nix". It is written in Python (>= 3.11) and uses only the
+standard library.
 
 ## install
 
@@ -19,8 +20,9 @@ curl -fsSL https://github.com/roworu/dotmod/releases/latest/download/dotmod-maco
 
 Run the same command again to update.
 
-`age` is bundled in the binary; set `DOTMOD_AGE=/path/to/age` to use your own instead (>= 1.3.0, `age-keygen` is looked up next to it). Sandboxed hooks additionally need `bwrap` (linux); run `dotmod doctor`
-inside a repo to check.
+`age` is bundled in the binary. To use your own, set `DOTMOD_AGE=/path/to/age`. It must be >= 1.3.0,
+and dotmod looks for `age-keygen` next to it. Sandboxed hooks also need `bwrap` (linux). To check,
+run `dotmod doctor` inside a repo.
 
 ## quick start
 
@@ -41,16 +43,16 @@ dotmod apply
 
 ## how it compares
 
-| | dotmod | GNU stow | chezmoi | yadm | home-manager |
+| | dotmod | stow | chezmoi | yadm | home-manager |
 |---|---|---|---|---|---|
-| how files land in `$HOME` | symlinks (copies when rendered) | symlinks | copies | files live in `$HOME` (bare git) | symlinks into the nix store |
-| templates / per-os | `{{if}}` blocks, `_<os>/` parts, facts | no | go templates | alternate files by name, templates | nix expressions |
-| secrets | age (post-quantum default), whole files or `{{KEY}}` | no | age, gpg, password managers | gpg, age | via add-ons (sops-nix, agenix) |
-| scripts | `install()`/`uninstall()` hooks, sandboxed, checked to mirror each other | no | run scripts | bootstrap script | activation scripts |
-| undo | `dotmod remove` undoes exactly what it recorded | `stow -D` | manual / `chezmoi purge` | manual | generations rollback |
-| installs packages | no | no | no | no | yes |
+| files in `$HOME` | symlinks | symlinks | copies | real files | symlinks |
+| templates | `{{if}}` blocks, facts | no | go templates | yes | nix |
+| secrets | age, post-quantum | no | age, gpg | gpg, age | add-ons |
+| scripts | sandboxed hooks | no | yes | bootstrap | yes |
+| undo | `dotmod remove` | `stow -D` | manual | manual | rollback |
 | needs | one binary | perl | one binary | git | nix |
 
-dotmod is the middle ground: more than stow (templates, secrets, hooks, profiles), without
-nix's declarative package management and learning curve. If you want reproducible package sets
-too, use home-manager; if you only need symlinks, stow is enough.
+dotmod is the middle ground between stow and home-manager. It does more than stow (templates,
+secrets, hooks, profiles). Unlike home-manager, it does not install packages, and it has no nix learning curve.
+If you want reproducible package sets too, use home-manager. If you only need symlinks, stow is
+enough.
