@@ -16,15 +16,47 @@ A dotfiles manager with modules, per-host profiles, reversible hooks and post-qu
 ## How it works
 
 ```mermaid
-flowchart LR
-  toml["dotmod.toml<br>profile: modules, facts"] --> apply
-  mods["modules/&lt;name&gt;/<br>files, _&lt;os&gt;/, parts, _hook.py"] --> apply
-  sec["secrets.env.age, *.age"] -- "decrypted in memory" --> apply
-  apply["dotmod apply"] -- "plain file: symlink" --> home["$HOME"]
-  apply -- "secrets or conditions: rendered copy" --> home
-  apply -- "_hook.py install(), sandboxed" --> home
-  apply -- "records every change" --> state["state dir<br>~/.local/state/dotmod"]
-  state --> remove["dotmod remove"] -- "undoes exactly that" --> home
+flowchart TD
+  subgraph inputs["inputs"]
+    cli["command line<br>--repo, --profile, --fact"]
+    toml["dotmod.toml<br>profiles, secrets, probes"]
+    mods["modules/&lt;name&gt;/<br>module.toml, files, _&lt;os&gt;/, parts, _hook.py"]
+    sec["secrets.env.age, *.age files"]
+    mfacts["facts.toml in the state dir"]
+  end
+
+  toml --> prof["1. pick the profile<br>--profile, else the hostname, else default<br>merge extends"]
+  cli --> prof
+  prof --> facts["2. resolve facts, last wins<br>built-in, probes, profile facts,<br>facts.toml, --fact"]
+  mfacts --> facts
+  prof --> sel["3. select modules<br>add depends, check conflicts,<br>skip other platforms"]
+  mods --> sel
+  sel --> layer["4. layer files, later wins<br>common minus exclude, then _&lt;os&gt;/,<br>then parts whose when matches"]
+  facts --> layer
+  layer --> render["5. read each file<br>condition blocks, then placeholders,<br>decrypt .age"]
+  sec -- "decrypted in memory,<br>passphrase on the tty" --> render
+  render --> kind{"blocks, a known placeholder,<br>or an .age file?"}
+  kind -- no --> link["symlink to the repo file"]
+  kind -- yes --> copy["rendered copy<br>.age files get mode 0600"]
+
+  link --> plan["6. plan: diff against state<br>+link, ~render, -remove, !conflict,<br>hook previews, lint warnings"]
+  copy --> plan
+  state[("state dir<br>state.json, managed_hooks, hooks/")] --> plan
+  plan --> ask{"apply: confirm?<br>--yes skips"}
+  ask -- yes --> unhook["7. uninstall stale hooks<br>with the stored source"]
+  unhook --> files["8. write files<br>refuse a foreign file,<br>update state.json after each"]
+  files --> hook["9. install changed hooks<br>source or facts changed"]
+  hook --> live{"live = true,<br>or no bwrap?"}
+  live -- no --> bwrap["bwrap sandbox<br>$HOME as overlay, no network<br>unless network = true,<br>commit changes after the check"]
+  live -- yes --> trace["traced, not sandboxed<br>audit hook records writes"]
+
+  files --> home["$HOME"]
+  bwrap --> home
+  trace --> home
+  files -- "path, kind, hash" --> state
+  hook -- "source, touched paths, leftovers" --> state
+  state --> remove["dotmod remove<br>driven by state only"]
+  remove -- "undoes exactly that" --> home
 ```
 
 ## Install
