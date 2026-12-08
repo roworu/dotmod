@@ -199,11 +199,7 @@ def test_a_hook_asking_for_input_gets_eof_and_fails_instead_of_hanging(env):
 
 
 @pytest.mark.parametrize("code", [
-    "sys.exit(2)", 'sys.exit("bad config")',
-    # open: a clean exit inside install() is treated as a failure today; decide whether that is intended,
-    # then either make it succeed or document it in docs/hooks.md and drop this marker
-    pytest.param("raise SystemExit(0)", marks=pytest.mark.xfail(
-        reason="UNSPECIFIED: a clean sys.exit(0) in install() counts as a failed hook", strict=False)),
+    "sys.exit(2)", 'sys.exit("bad config")', "raise SystemExit(0)",  # a clean exit is a success
 ])
 def test_exit_calls_inside_a_hook(env, code):
     env.module("m", hook=probe_hook(code), toml=LIVE)
@@ -247,16 +243,13 @@ def test_a_daemon_started_by_a_hook_does_not_hang_apply(env):
 
 # ---- two hooks, one file --------------------------------------------------------------------------
 
-# open: each hook is checked on its own, nothing compares the touched sets of different hooks.
-# a warning in apply would need to collect them across hooks first
-@pytest.mark.xfail(reason="GAP: two modules' hooks writing the same path go unnoticed, the last one wins silently", strict=False)
 def test_two_hooks_writing_the_same_path_are_reported(env):
     for name, value in (("a", "from-a"), ("b", "from-b")):
         env.module(name, hook=probe_hook(f'(Path.home() / "shared").write_text("{value}")',
                                          '(Path.home() / "shared").unlink(missing_ok=True)', name=name), toml=LIVE)
     env.use("a", "b")
-    r = env.dm("apply", "--yes")
-    assert (not r.ok) or "shared" in r.out
+    r = env.apply()
+    assert r.ok and "both change ~/shared" in r.out
 
 
 # ---- a hook split in parts whose uninstall collects errors (carries on, raises at the end) ---------

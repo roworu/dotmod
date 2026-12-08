@@ -12,6 +12,7 @@ import functools
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -54,17 +55,23 @@ except Exception as e:
 TRACER = """
 import importlib.util, json, os, sys
 sys.dont_write_bytecode = True
-script, action, out, allowed_json, home = sys.argv[1:6]
+script, action, out, allowed_json, home, repo = sys.argv[1:7]
 allowed = None if allowed_json == "null" else set(json.loads(allowed_json))
-touched, strays, state = [], [], {"sub": False, "on": True}
+touched, strays, blocked, state = [], [], [], {"sub": False, "on": True}
 WRITE = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 """ + SHOW + """
 
 
-def note(op, path, is_dir=False):
+def note(op, path, is_dir=False, follow=False):
     if isinstance(path, int) or not state["on"]:
         return
     path = os.path.abspath(os.fsdecode(path))
+    # writing a file follows its link; removing, renaming or creating one changes only its parent dir
+    real = os.path.realpath(path) if follow else os.path.join(os.path.realpath(os.path.dirname(path)),
+                                                               os.path.basename(path))
+    if real == repo or real.startswith(repo + os.sep):
+        blocked.append(path)  # recorded, so a hook that catches the error still fails
+        raise PermissionError(f"dotmod: {path} is in the dotfiles repo ({real}), hooks may not write there")
     if not path.startswith(home + os.sep):
         return
     if action == "uninstall" and allowed is not None and path not in allowed:
@@ -75,7 +82,7 @@ def note(op, path, is_dir=False):
 
 def audit(event, args):
     if event == "open" and args[2] & WRITE:
-        note("changed" if os.path.lexists(args[0]) else "created", args[0])
+        note("changed" if os.path.lexists(args[0]) else "created", args[0], follow=True)
     elif event == "os.mkdir" and not os.path.lexists(args[0]):
         note("created", args[0], True)
     elif event in ("os.remove", "os.rmdir") and os.path.lexists(args[0]):
@@ -84,7 +91,7 @@ def audit(event, args):
         note("removed", args[0])
         note("created", args[1])
     elif event in ("os.chmod", "os.truncate"):
-        note("changed", args[0])
+        note("changed", args[0], follow=True)
     elif event in ("os.symlink", "os.link"):
         note("created", args[1])
     elif event in ("subprocess.Popen", "os.system"):
@@ -98,13 +105,19 @@ try:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     getattr(mod, action)()
+except SystemExit as e:
+    if e.code not in (0, None):  # sys.exit(0) / sys.exit() is a clean finish, as in RUNNER
+        code = 1
+        if not strays and not blocked:
+            show(e)
 except BaseException as e:
     code = 1
-    if not strays:  # dotmod reports strays itself
+    if not strays and not blocked:  # dotmod reports these itself
         show(e)
 state["on"] = False
+code = code or bool(blocked)
 with open(out, "w") as f:
-    json.dump({"touched": touched, "strays": strays, "sub": state["sub"]}, f)
+    json.dump({"touched": touched, "strays": strays, "blocked": blocked, "sub": state["sub"]}, f)
 sys.exit(code)
 """
 
@@ -185,34 +198,59 @@ def lint(script: Path) -> list[str]:
 
 # ---- running -------------------------------------------------------------------------------
 
-def _overlay_works(base: str) -> bool:
+def _overlay_works(base: str) -> str:
+    """Try a bwrap overlay with its upper dir in base; return the error, or "" if it works."""
     try:
         t = tempfile.TemporaryDirectory(dir=base)
-    except OSError:
-        return False
+    except OSError as exc:
+        return f"{base}: {exc.strerror}"
     with t:
         lo, up, wk = (Path(t.name) / n for n in ("lo", "up", "wk"))
         for d in (lo, up, wk):
             d.mkdir()
-        return subprocess.run(["bwrap", "--unshare-user", "--ro-bind", "/", "/", "--tmpfs", "/tmp",
-                               "--overlay-src", str(lo), "--overlay", str(up), str(wk), "/tmp/ov",
-                               "true"], capture_output=True, env=_environ()).returncode == 0
+        r = subprocess.run(["bwrap", "--unshare-user", "--ro-bind", "/", "/", "--tmpfs", "/tmp",
+                            "--overlay-src", str(lo), "--overlay", str(up), str(wk), "/tmp/ov",
+                            "true"], capture_output=True, text=True, env=_environ())
+    if r.returncode == 0:
+        return ""
+    err = (r.stderr.strip().splitlines() or [f"exit code {r.returncode}"])[-1]
+    if "Unknown option --overlay" in err:
+        ver = subprocess.run(["bwrap", "--version"], capture_output=True, text=True).stdout.strip()
+        return f"{ver or 'bwrap'} has no --overlay, needs bubblewrap >= 0.11.0"
+    return f"{base}: {err}"
 
 
 @functools.cache
+def _probe() -> tuple[str | None, str]:
+    """Find a scratch dir where a bwrap overlay works; return it, or None and why not."""
+    if sys.platform != "linux":
+        return None, f"bwrap is linux only, this is {sys.platform}"
+    if not shutil.which("bwrap"):
+        return None, "bwrap not found in PATH"
+    errors = []
+    for base in (tempfile.gettempdir(), os.environ.get("XDG_RUNTIME_DIR"), "/dev/shm"):
+        if base:
+            err = _overlay_works(base)
+            if not err:
+                return base, ""
+            if err not in errors:
+                errors.append(err)
+    return None, "; ".join(errors)
+
+
 def scratch_base() -> str | None:
     """A dir for overlay upper dirs: overlayfs refuses to sit on another overlayfs (containers' /tmp)."""
-    if sys.platform != "linux" or not shutil.which("bwrap"):
-        return None
-    for base in (tempfile.gettempdir(), os.environ.get("XDG_RUNTIME_DIR"), "/dev/shm"):
-        if base and _overlay_works(base):
-            return base
-    return None
+    return _probe()[0]
 
 
 def sandbox_ok() -> bool:
     """Can bwrap run here with a rootless overlay?"""
     return scratch_base() is not None
+
+
+def sandbox_problem() -> str:
+    """Why the bwrap sandbox can't run here, or "" if it can."""
+    return _probe()[1]
 
 
 @dataclass
@@ -278,9 +316,10 @@ def _python() -> str:
     raise DotmodError("hooks need python >= 3.11 on PATH (this dotmod binary can't run them itself)")
 
 
-def _bwrap(home: Path, script: Path, action: str, network: bool, mounts: list[str], moddir: str) -> list[str]:
+def _bwrap(home: Path, script: Path, action: str, network: bool, mounts: list[str], repo: Path) -> list[str]:
+    repo_dir = os.path.realpath(repo)  # read-only even inside the $HOME overlay: links into it can't write it
     cmd = ["bwrap", "--unshare-user", "--die-with-parent", *([] if network else ["--unshare-net"]),
-           "--ro-bind", "/", "/", "--tmpfs", "/tmp", *mounts, "--ro-bind-try", moddir, moddir,
+           "--ro-bind", "/", "/", "--tmpfs", "/tmp", *mounts, "--ro-bind-try", repo_dir, repo_dir,
            "--ro-bind", str(script), "/tmp/dotmod-hook.py", "--chdir", str(home)]
     return cmd + [_python(), "-P", "-c", RUNNER, "/tmp/dotmod-hook.py", action]
 
@@ -350,16 +389,29 @@ def _hidden(cfg: Config, home: Path) -> list[str]:
     return [str(d) for d in dirs if d != home and home in d.parents and d.is_dir()]
 
 
-def _trace(script: Path, action: str, env: dict[str, str], allowed: list[str] | None, home: Path) -> Outcome:
+def _trace(script: Path, action: str, env: dict[str, str], allowed: list[str] | None, home: Path,
+           repo: Path) -> Outcome:
     fd, out = tempfile.mkstemp()
     os.close(fd)
     try:
         rc, tail = _run([_python(), "-P", "-c", TRACER, str(script), action, out,
-                         json.dumps(allowed), str(home)], {**_environ(), **env})
+                         json.dumps(allowed), str(home), os.path.realpath(repo)], {**_environ(), **env})
         data = json.loads(Path(out).read_text() or "{}")
     finally:
         os.unlink(out)
+    if data.get("blocked"):
+        rc, tail = rc or 1, f"blocked write to {tilde(data['blocked'][0])}: it is a link into the dotfiles repo"
     return Outcome(rc, data.get("touched", []), data.get("strays", []), data.get("sub", False), tail)
+
+
+def _repo_write(tail: str, repo: Path) -> str:
+    """The traced hooks' message, if a sandboxed hook failed writing a link into the read-only repo."""
+    m = re.search(r"\[Errno 30\] [^:]+: '(.+)'$", tail)
+    real = os.path.realpath(m[1]) if m else ""
+    root = os.path.realpath(repo)
+    if real == root or real.startswith(root + os.sep):
+        return f"blocked write to {tilde(m[1])}: it is a link into the dotfiles repo"
+    return ""
 
 
 def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: dict,
@@ -367,7 +419,7 @@ def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: d
     """Run one hook function; sandboxed and committed only if clean, else traced."""
     home = Path.home()
     if opts.get("live") or not sandbox_ok():
-        return _trace(script, action, env, allowed, home)
+        return _trace(script, action, env, allowed, home, cfg.root)
     with tempfile.TemporaryDirectory(dir=scratch_base()) as tmp:
         upper, work = Path(tmp) / "up", Path(tmp) / "work"
         upper.mkdir()
@@ -377,9 +429,9 @@ def execute(cfg: Config, script: Path, action: str, env: dict[str, str], opts: d
             mounts += ["--tmpfs", d]
         t0 = time.time_ns()
         rc, tail = _run(_bwrap(home, script, action, bool(opts.get("network")), mounts,
-                               env["DOTMOD_MODULE_DIR"]), {**_environ(), **env, "TMPDIR": "/tmp"})
+                               cfg.root), {**_environ(), **env, "TMPDIR": "/tmp"})
         if rc:
-            return Outcome(rc, tail=tail)
+            return Outcome(rc, tail=_repo_write(tail, cfg.root) or tail)
         entries = _scan(upper, home)
         out = Outcome(0, [{"path": str(home / e.rel), "op": e.op, "dir": e.kind == "dir"} for e in entries])
         if allowed is not None and action == "uninstall":
@@ -464,6 +516,17 @@ def _install_one(cfg: Config, env: dict[str, str], folder: str, o: dict, recorde
     _save(cfg, folder, script, meta)
     recorded[folder] = _hook_digest(cfg, folder, env) or ""
     _write_hooks(cfg, recorded)
+    _warn_shared(cfg, folder, out.changes, recorded)
+
+
+def _warn_shared(cfg: Config, folder: str, changes: list[dict], recorded: dict[str, str]) -> None:
+    """Warn when this hook wrote a file another recorded hook also wrote: the last one wins."""
+    mine = {c["path"] for c in changes if not c["dir"]}
+    for other in recorded:
+        rec = _meta(cfg, other) if other != folder else None
+        for path in sorted(mine & {t["path"] for t in (rec or {}).get("touched", []) if not t["dir"]}):
+            print(paint(f"    warning: {folder} and {other} both change {tilde(path)}, "
+                        "the one that runs last wins", "yellow"))
 
 
 def _leftovers(rec: dict) -> list[str]:
@@ -583,7 +646,7 @@ def check(cfg: Config, folder: str, env: dict[str, str], opts: dict) -> bool:
         for action in ("install", "uninstall"):
             if sandboxed:
                 cmd = _bwrap(home, script, action, bool(opts.get("network")), ["--bind", str(home), str(home)],
-                             str(cfg.modules_dir / folder))
+                             cfg.root)
             else:
                 cmd = [_python(), "-P", "-c", RUNNER, str(script), action]
             rc, _ = _run(cmd, {**fake, **({"TMPDIR": "/tmp"} if sandboxed else {})}, home)

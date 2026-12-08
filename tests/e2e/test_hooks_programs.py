@@ -83,9 +83,7 @@ def test_a_tool_exiting_non_zero_fails_the_hook(env):
 
 # ---- git config from a hook while the module links a git file --------------------------------------
 
-# open: a live hook has the real $HOME, so appending to a linked file writes through the symlink into the repo.
-# fix needs a decision: refuse the write, or only warn in plan/lint.
-@pytest.mark.xfail(reason="GAP: a live hook writes through a linked file into the repo; nothing guards the repo", strict=False)
+# a live hook has the real $HOME: a write through a linked file into the repo is blocked and fails the hook
 def test_git_config_hook_next_to_a_linked_gitconfig_never_edits_the_repo(env):
     src = '''\
 from pathlib import Path
@@ -103,7 +101,8 @@ def uninstall() -> None:
 '''
     env.module("git", {".gitconfig": "[core]\n\teditor = vi\n"}, hook=src, toml="live = true\n")
     env.use("git")
-    env.apply()
+    r = env.dm("apply", "--yes")
+    assert not r.ok and "git install: blocked write to ~/.gitconfig" in r.out
     assert (env.repo / "modules/git/.gitconfig").read_text() == "[core]\n\teditor = vi\n"
 
 

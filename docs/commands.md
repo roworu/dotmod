@@ -124,7 +124,7 @@ files (1)
 hooks (1)
   hook     zsh install
 
-Apply? [y/N] y
+Apply? [Y/n] y
 files    1 changed
 install  zsh
          │ zsh plugins downloaded
@@ -135,6 +135,9 @@ With `--force`, files that are already up to date are counted on one line
 (`=redo    52 unchanged files (--force)`), so the real changes stand out.
 
 If nothing needs to change, it prints `>>> Nothing to do`. Ctrl+C prints `aborted` and exits 130.
+
+Only one `apply`, `remove` or `hook` runs at a time. A second one prints
+`>>> Waiting for another dotmod run to finish...` and starts when the first ends.
 
 Hook problems are listed last, one line each, and `apply` exits 1. A hook whose undo failed is
 not installed again. If a hook fails with an exception, its traceback shows only the hook's own
@@ -226,7 +229,7 @@ dotmod doctor
 
 ```
 age: /usr/bin/age (1.3.2)
-warning: bwrap sandbox unavailable, hooks run with the tracing fallback
+warning: bwrap sandbox unavailable (bwrap not found in PATH), hooks run with the tracing fallback
 warning: module ghostty requires ghostty, not found
 ```
 
@@ -299,7 +302,7 @@ dotmod apply
 files (1)
   ~render  ~/.ssh/config
 
-Apply? [y/N] y
+Apply? [Y/n] y
 files    1 changed
 >>> Done!
 ```

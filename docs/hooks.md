@@ -29,9 +29,13 @@ Rules:
 
 - Touch only `$HOME` and user config. Never use `sudo`.
 - The hook runs from a copy, so `__file__` is not in the module. To read files next to `_hook.py`,
-  use `Path(os.environ["DOTMOD_MODULE_DIR"])`. It is read-only in the sandbox.
+  use `Path(os.environ["DOTMOD_MODULE_DIR"])`.
+- The dotfiles repo is read-only. A write to a file that dotmod links into the repo (like
+  `~/.gitconfig`) fails the hook: `blocked write to ~/.gitconfig: it is a link into the dotfiles repo`.
 - Facts come in as `DOTMOD_<NAME>` environment variables.
 - Make `uninstall()` safe to run twice (`unlink(missing_ok=True)`).
+- An exception or `sys.exit(<non-zero>)` fails the hook. `sys.exit()` or `sys.exit(0)` ends it
+  as a success.
 
 `dotmod new <name> --hook` writes a template.
 
@@ -51,6 +55,9 @@ To run a hook on every `apply`, for example to fetch the latest release, set
 
 A disabled module's hook is undone on the next `apply`. `dotmod remove` undoes all hooks.
 
+If two modules' hooks change the same file, the one that runs last wins. `apply` warns:
+`warning: b and a both change ~/shared, the one that runs last wins`.
+
 ## Mirror check
 
 dotmod records the paths `install()` touched and checks `uninstall()` against them:
@@ -65,10 +72,10 @@ of the source.
 
 ## Sandbox
 
-On linux, a hook runs in `bwrap`:
+On linux, a hook runs in `bwrap` (0.11.0 or newer):
 
 - It sees your real files, but writes go to a scratch copy of `$HOME`.
-- `~/.ssh`, `~/.gnupg` and dotmod's own folders are hidden.
+- `~/.ssh`, `~/.gnupg` and dotmod's own folders are hidden. The dotfiles repo is read-only.
 - There is no network, unless `network = true` in `module.toml`.
 
 After the hook ends, dotmod checks the changes and copies them into `$HOME`. If one of those files
@@ -80,9 +87,11 @@ Some hooks change things that are not files: d-bus, `systemctl --user`, the regi
 These set `live = true`. They run without the sandbox. A python audit hook records their writes and
 blocks strays in `uninstall()`.
 
-The same tracing is used on macos, windows and hosts without `bwrap`. Its limits:
+The same tracing is used on macos, windows and hosts where `bwrap` can't run (`doctor` says why).
+It also blocks writes into the dotfiles repo. Its limits:
 
-- It can't see writes made by subprocesses. `apply` lists hooks that ran any.
+- It can't see writes made by subprocesses. `apply` lists hooks that ran any. So a
+  `git config --global` run by a live hook can still write a linked `~/.gitconfig` in the repo.
 - It can't roll back. A stray write is blocked, but what `uninstall()` did before it stays done.
 
 `doctor` lists live hooks as unverified.

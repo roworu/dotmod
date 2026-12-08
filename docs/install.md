@@ -21,5 +21,6 @@ and dotmod looks for `age-keygen` next to it.
 
 ## Sandbox
 
-Sandboxed hooks also need `bwrap` (linux). To check, run `dotmod doctor` inside a repo. Without
-`bwrap`, hooks run with the [tracing fallback](hooks.md).
+Sandboxed hooks also need `bwrap` 0.11.0 or newer (linux), for its `--overlay` option. To check, run
+`dotmod doctor` inside a repo: it says why the sandbox can't run. Without it, hooks run with the
+[tracing fallback](hooks.md).

@@ -178,9 +178,7 @@ def test_running_from_inside_a_symlink_to_the_repo_finds_the_repo(env):
 
 # ---- two runs at once ---------------------------------------------------------------------------------
 
-# open: nothing serializes runs, so two applies read/write state.json at once. needs a lock that survives
-# a killed process (flock, not a lock file) and works on windows too
-@pytest.mark.xfail(reason="GAP: no lock, two concurrent applies race on state.json (traceback in one of them)", strict=False)
+# apply/remove/hook take a lock (flock on the state dir's parent, a named mutex on windows): the second run waits
 def test_two_applies_at_once_leave_consistent_state(env):
     slow = hook("slow").replace("def install() -> None:", "def install() -> None:\n    __import__('time').sleep(2)")
     env.module("m", {".f": "x"}, hook=slow, toml="live = true\n")

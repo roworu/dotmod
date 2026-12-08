@@ -1,9 +1,13 @@
 """dotmod command line: plan, apply, remove, keys, secrets edit."""
 
 import argparse
+import contextlib
+import hashlib
+import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from importlib.metadata import version
 from pathlib import Path
 
@@ -35,6 +39,39 @@ def elevate_if_needed() -> None:
     result = subprocess.run(["powershell", "-NoProfile", "-Command",
                              f"Start-Process cmd -Verb RunAs -Wait -ArgumentList '/c {cmd}'"])
     sys.exit(result.returncode)
+
+
+@contextlib.contextmanager
+def state_lock(cfg: Config) -> Iterator[None]:
+    """Hold an exclusive lock for this state dir; another run waits. The OS frees it if dotmod dies."""
+    if sys.platform == "win32":  # a named mutex: no lock file to leave behind
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        name = "Local\\dotmod-" + hashlib.sha256(str(cfg.state_dir).lower().encode()).hexdigest()[:16]
+        h = k32.CreateMutexW(None, False, name)
+        if k32.WaitForSingleObject(h, 0) == 0x102:  # WAIT_TIMEOUT
+            log("Waiting for another dotmod run to finish...")
+            k32.WaitForSingleObject(h, 0xFFFFFFFF)
+        try:
+            yield
+        finally:
+            k32.ReleaseMutex(h)
+            k32.CloseHandle(h)
+        return
+    import fcntl
+    # lock the parent dir, not a file: `remove` leaves no trace and the state dir may come and go
+    parent = cfg.state_dir.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(parent, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log("Waiting for another dotmod run to finish...")
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 def _plan(cfg: Config, facts: Facts, force: bool = False) -> tuple[Plan, dict[str, Item], dict[str, dict]]:
@@ -71,10 +108,10 @@ def apply(cfg: Config, facts: Facts, yes: bool, force: bool = False) -> None:
         return
     if not yes:
         try:
-            answer = input("\nApply? [y/N] ")
+            answer = input("\nApply? [Y/n] ")
         except EOFError:
-            answer = ""
-        if answer.strip().lower() not in ("y", "yes"):
+            answer = "n"  # no tty: never apply unasked
+        if answer.strip().lower() not in ("", "y", "yes"):
             sys.exit("aborted")
 
     failed = hooks.uninstall_hooks(cfg, facts.env(), p.hooks_uninstall)
@@ -183,7 +220,8 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         if lines:
             sys.exit(1)
     elif args.command == "hook":
-        hook_command(cfg, Facts(cfg, []), args.module, args.action)
+        with state_lock(cfg):
+            hook_command(cfg, Facts(cfg, []), args.module, args.action)
     elif args.command == "doctor":
         scaffold.doctor(cfg, Facts(cfg, []))
     elif args.command == "facts":
@@ -192,9 +230,11 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
     elif args.command == "plan":
         plan(cfg, Facts(cfg, args.fact))
     elif args.command == "apply":
-        apply(cfg, Facts(cfg, args.fact), args.yes, args.force)
+        with state_lock(cfg):
+            apply(cfg, Facts(cfg, args.fact), args.yes, args.force)
     elif args.command == "remove":
-        remove(cfg, Facts(cfg, []))
+        with state_lock(cfg):
+            remove(cfg, Facts(cfg, []))
     elif args.command == "keys":
         if args.action == "add-recipient":
             if not args.recipient:

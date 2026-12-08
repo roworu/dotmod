@@ -114,7 +114,7 @@ def test_drift_in_a_decrypted_copy_is_reported_and_not_clobbered_silently(env):
     f = env.home / CONFIG
     f.write_text(f.read_text() + "Host added-by-ssh-keygen\n")
     assert CONFIG in env.fail("status", passphrase=True).out
-    env.dm("apply", answers=[(r"\[y/N\]", "n")], passphrase=True)
+    env.dm("apply", answers=[(r"\[Y/n\]", "n")], passphrase=True)
     assert "added-by-ssh-keygen" in f.read_text()
 
 

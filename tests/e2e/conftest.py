@@ -6,7 +6,7 @@ The tests encode docs/commands.md, docs/modules.md and docs/hooks.md. Where the 
   $HOME as `~/...`), `hook <module> install|uninstall|rerun`; a clean state prints none of those;
   `plan` never changes anything; `apply --force` counts unchanged files on one `=redo` line
 - hook problems come last as `<module> install|undo: <reason>` lines
-- `apply` asks `[y/N]` unless `--yes`; with no tty / EOF it aborts without changes
+- `apply` asks `[Y/n]` (Enter applies) unless `--yes`; with no tty / EOF it aborts without changes
 - `keys init` prints the generated passphrase once as `passphrase: <value>`
 - the passphrase is asked by age on the tty ("passphrase" in the prompt)
 - `status` exits non-zero when it reports drift (edited copy, missing/broken link, ...)

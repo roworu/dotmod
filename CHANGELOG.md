@@ -1,5 +1,14 @@
 # changelog
 
+## 0.1.9
+
+- `doctor` says why the bwrap sandbox is unavailable (e.g. bwrap missing or older than 0.11.0)
+- the `apply` prompt defaults to yes: `[Y/n]`, Enter applies
+- `apply`, `remove` and `hook` take a lock, so a second run waits instead of breaking the state
+- `sys.exit(0)` in a live or traced hook counts as success, not as a failure
+- `apply` warns when two modules' hooks change the same file
+- a hook can't write into the dotfiles repo, e.g. through a linked `~/.gitconfig`: the write is blocked and the hook fails
+
 ## 0.1.8
 
 - `always_run = true` in `module.toml` reruns the module's hook on every `apply`, even if nothing changed

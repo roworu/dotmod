@@ -94,7 +94,7 @@ def test_edited_copy_is_kept_unless_confirmed(env):
     f = rendered(env)
     f.write_text("edited by an app\n")
     env.set_secrets({**SECRETS, "API_TOKEN": "tok-456"})
-    env.dm("apply", answers=[(r"\[y/N\]", "n")], passphrase=True)
+    env.dm("apply", answers=[(r"\[Y/n\]", "n")], passphrase=True)
     assert f.read_text() == "edited by an app\n"
     env.apply(passphrase=True)
     assert "tok-456" in f.read_text()

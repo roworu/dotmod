@@ -81,7 +81,7 @@ def doctor(cfg: Config, facts: Facts) -> None:
     if cfg.classic:
         print("warning: repo uses classic (non post-quantum) recipients")
     if not hooks.sandbox_ok():
-        print("warning: bwrap sandbox unavailable, hooks run with the tracing fallback")
+        print(f"warning: bwrap sandbox unavailable ({hooks.sandbox_problem()}), hooks run with the tracing fallback")
     modules, _ = resolve(cfg, facts)
     bad = False
     for mod in modules:

@@ -41,14 +41,14 @@ def test_apply_without_yes_and_no_tty_aborts_without_changes(env):
 
 def test_apply_prompt_no_aborts(env):
     env.use("plain")
-    r = env.dm("apply", answers=[(r"\[y/N\]", "n")])
+    r = env.dm("apply", answers=[(r"\[Y/n\]", "n")])
     assert not r.ok
     assert env.tree() == {}
 
 
 def test_apply_prompt_yes_applies(env):
     env.use("plain")
-    env.ok("apply", answers=[(r"\[y/N\]", "y")])
+    env.ok("apply", answers=[(r"\[Y/n\]", "y")])
     assert env.is_link_to_repo(".config/plain/config", "plain")
 
 
