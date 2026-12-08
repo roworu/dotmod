@@ -44,5 +44,5 @@ dotmod facts set gpu vulkan
 
 dotmod stores it outside the repo, in `~/.local/state/dotmod/facts.toml`. It beats the profile's value.
 
-See [facts and conditions](../modules.md#facts-and-conditions) for all four places a fact can come
+See [facts](../modules.md#facts) for all four places a fact can come
 from.

@@ -23,11 +23,7 @@ markdown_extensions:
   - tables
   - toc: {permalink: true}
   - pymdownx.highlight
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          class: mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.superfences
   - pymdownx.snippets: {base_path: ["."], check_paths: true}
   - pymdownx.tabbed: {alternate_style: true}
 
@@ -47,6 +43,6 @@ nav:
       - "7. Machines and profiles": examples/profiles.md
   - Reference:
       - Commands: commands.md
-      - Repo layout, modules, facts: modules.md
+      - Repo layout and modules: modules.md
       - Hooks: hooks.md
   - Development: development.md

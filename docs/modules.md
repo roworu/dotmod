@@ -1,81 +1,119 @@
-# dotfiles repo layout
+# Repo layout and modules
+
+How a dotfiles repo is laid out, every `module.toml` key, and how facts and conditions work.
+
+## The repo
+
+```
+~/dotfiles
+├── dotmod.toml          # profiles and secrets
+├── recipients.txt       # age public keys, committed
+├── secrets.env.age      # encrypted KEY=value lines
+└── modules/
+    ├── git/
+    └── zsh/
+```
 
 ```toml
 # dotmod.toml
 [secrets]
 file = "secrets.env.age"
-recipients = "recipients.txt"       # age1pq1... lines, committed
+recipients = "recipients.txt"                     # age1pq1... lines
 identity = "~/.local/share/dotmod/identity.age"   # default, passphrase-protected, never in the repo
 
 [profiles.default]
 modules = ["git", "zsh"]
 
-[profiles.workstation]              # picked by hostname or --profile
+[profiles.workstation]   # picked by hostname or --profile
 extends = "default"
 modules = ["alacritty"]
 facts = { gpu = "cuda" }
 ```
 
-`modules/<name>/` mirrors `$HOME` (or `root` from `module.toml`), and dotmod symlinks its files there.
-dotmod never links anything at a module's root that starts with `_`, nor `module.toml` or the root
-`README.md`. Tool caches (`__pycache__`, `.ruff_cache`, `.mypy_cache`, `.pytest_cache`) are skipped anywhere.
+A profile is picked in this order: `--profile NAME`, then a profile named like the hostname, then
+`default`. `extends` merges another profile into this one.
 
-# modules and os selection
+## Modules
 
-Make one module per app, not one per os. For os differences, use one of three tools, cheapest first:
+`modules/<name>/` mirrors `$HOME` (or `root` from `module.toml`). dotmod symlinks each file there.
 
-1. os overrides in `module.toml`.
-2. `_linux/`, `_macos/`, `_windows/` parts: files added on that os only. They replace a common
-   file with the same path. Use them with the app's own include mechanism.
-   A `_hook.py` there replaces the common one the same way (see [hooks](hooks.md)).
-3. inline condition blocks, for small differences in a file that can't include.
+dotmod does not link:
+
+- `module.toml` and `README.md` at the module root
+- anything at the module root that starts with `_` (`_hook.py`, `_linux/`, ...)
+- tool caches anywhere (`__pycache__`, `.ruff_cache`, `.mypy_cache`, `.pytest_cache`)
+
+## module.toml
+
+Every key is optional.
 
 ```toml
-# module.toml
 description = "ghostty terminal"
 platforms = ["linux", "macos", "windows"]  # default all, skipped elsewhere with a note
 requires = ["ghostty"]                     # binaries, `doctor` warns if missing
 depends = ["fonts"]                        # enabled along with this one
-conflicts = []
-root = "~/.config/ghostty"                 # default "~", %VAR% is expanded
+conflicts = []                             # modules that can't be enabled with this one
+root = "~/.config/ghostty"                 # where files go, default "~", %VAR% is expanded
 exclude = []                               # globs of common files to skip
-live = false                               # hook can't be sandboxed (see [hooks](hooks.md))
+live = false                               # hook can't be sandboxed, see hooks
 network = false                            # hook may use the network
 always_run = false                         # rerun the hook on every apply
 
 [os.windows]                               # any top-level key, overridden on that os
 root = "%LOCALAPPDATA%/ghostty"
 
-[[part]]                                   # parts for conditions other than os
+[[part]]                                   # extra files when facts match
 dir = "_cuda"
 when = { gpu = "cuda" }
 ```
 
-Keys resolve in this order: top-level keys, then `[os.<os>]`, then matching `[[part]]`s. Files layer
-in this order: common tree minus `exclude`, then `_<os>/`, then matching part dirs. Later wins.
-`plan` shows which part a file came from.
+The hook keys are explained in [hooks](hooks.md).
 
-## facts and conditions
+## Os differences
 
-Built-in facts: `os`, `arch`, `distro`, `hostname`, `user`, `profile`. Custom facts, lowest to
-highest priority:
+Make one module per app, not one per os. Pick the simplest tool that works:
 
-1. probes
-2. `[profiles.X] facts`
-3. `<state dir>/facts.toml` (`dotmod facts set gpu none`)
-4. `dotmod apply --fact gpu=cuda`
+1. `[os.<os>]` in `module.toml`, to change a key on one os.
+2. A `_linux/`, `_macos/` or `_windows/` folder, for files on that os only. A file there replaces the
+   common file with the same path. Works best with the app's own include feature.
+3. A [condition block](#condition-blocks), for a few lines in a file that can't include.
 
-A probe is a command whose exit code is the value:
+Later wins:
+
+- keys: top-level, then `[os.<os>]`, then matching `[[part]]`s
+- files: common files minus `exclude`, then `_<os>/`, then matching part folders
+
+`plan` shows which part a file came from. A `_hook.py` in an os or part folder replaces the common
+one the same way.
+
+## Facts
+
+A fact is a name and a value, like `gpu = "cuda"`. Conditions and `[[part]] when` use facts. Hooks
+get them as `DOTMOD_<NAME>` environment variables.
+
+Built-in facts: `os`, `arch`, `distro`, `hostname`, `user`, `profile`. You can't override them.
+
+Your own facts come from four places. Later wins:
+
+1. probes in `dotmod.toml`
+2. `facts` in the profile
+3. this machine: `dotmod facts set gpu none` (stored in `<state dir>/facts.toml`)
+4. one run: `dotmod apply --fact gpu=cuda`
+
+A probe is a command. It is true if the command exits 0:
 
 ```toml
 [facts.direct-connected]
 run = "ping -c1 -W1 homelab.lan"
 ```
 
-Probes run only when a condition uses them, and they have a short timeout. A user fact can't shadow
-a built-in one. An unknown fact in a condition is an error. Hooks get facts as `DOTMOD_<NAME>`.
+A probe runs only when a condition uses it, with a short timeout. An unknown fact in a condition is
+an error.
 
-Inline blocks take whole lines and may nest. A file with blocks becomes a rendered copy:
+## Condition blocks
+
+A block keeps or drops whole lines. Blocks can nest. A file with blocks becomes a rendered copy, not a
+symlink.
 
 ```
 {{if os == "macos"}}
@@ -87,5 +125,6 @@ Inline blocks take whole lines and may nest. A file with blocks becomes a render
 {{end}}
 ```
 
-Comparisons are `==`, `!=`, `in [...]` and `not in [...]`. Join them with `and`, `or`, `not` and
-parentheses.
+Tests: `==`, `!=`, `in [...]`, `not in [...]`. Join them with `and`, `or`, `not` and parentheses.
+
+Blocks are rendered before `{{KEY}}` secret placeholders. See [secrets](commands.md#secrets).

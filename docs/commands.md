@@ -1,15 +1,30 @@
-# commands
+# Commands
 
-In the order you'd use them.
+Every command, in the order you'd use them.
 
-Every command exits 0 on success and non-zero on failure, with `!!! <reason>` on stderr, so you can
-script them. `status` exits 1 on drift.
+| Command | Does |
+|---|---|
+| [`init`](#init) | make a dotfiles repo and an age key |
+| [`new`](#new) | make a module |
+| [`enable` / `disable`](#enable-disable) | add or drop a module in a profile |
+| [`plan`](#plan) | show what `apply` would change |
+| [`apply`](#apply) | link files and run hooks |
+| [`status`](#status) | report drift |
+| [`facts`](#facts) | set a fact for this machine |
+| [`hook`](#hook) | run or check one hook |
+| [`doctor`](#doctor) | check tools, sandbox and hooks |
+| [`keys`](#keys) | manage the age key and recipients |
+| [`secrets`](#secrets) | edit and encrypt secrets |
+| [`remove`](#remove) | undo everything |
 
-Global flags: `--repo PATH` (default: nearest `dotmod.toml` upwards), `--profile NAME`.
+Global flags: `--repo PATH` (default: the nearest `dotmod.toml` upwards) and `--profile NAME`.
 
-dotmod records everything it puts into `$HOME` in `~/.local/state/dotmod` (`%LOCALAPPDATA%\dotmod` on
-windows), so removal takes away exactly that. It never overwrites a foreign file. It detects edited
-copies and does not clobber them. No state lives in the repo.
+Every command exits 0 on success. On failure it exits non-zero and prints `!!! <reason>` on stderr.
+`status` exits 1 on drift.
+
+dotmod records what it puts in `$HOME` in `~/.local/state/dotmod` (`%LOCALAPPDATA%\dotmod` on
+windows), never in the repo. So `remove` takes away exactly that. dotmod never overwrites a file it
+did not make, and it notices copies you edited.
 
 ## init
 
@@ -165,7 +180,7 @@ edited   /home/you/.ssh/config
 ## facts
 
 Set a fact for this machine. It is stored in `<state dir>/facts.toml`. See
-[facts and conditions](modules.md#facts-and-conditions).
+[facts](modules.md#facts).
 
 ```
 dotmod facts set gpu none

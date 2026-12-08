@@ -89,5 +89,5 @@ A part is too much for one changed line. Put a condition block in the file inste
 The block markers must be on their own lines. A file with a block becomes a rendered copy, not a
 symlink, so you must run `apply` after each edit. Use a part when you want to keep the symlink.
 
-For other splits, see [facts and conditions](../modules.md#facts-and-conditions). The
+For other splits, see [facts and conditions](../modules.md#facts). The
 [next example](ssh.md) keeps secrets out of the repo.
