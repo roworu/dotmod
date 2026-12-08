@@ -44,7 +44,7 @@ def _plan(cfg: Config, facts: Facts, force: bool = False) -> tuple[Plan, dict[st
         print(note)
     facts.print_probes()
     opts = {h: hooks.options(m) for m in modules for h in m.hooks}
-    return make_plan(cfg, items, list(opts), facts.env(), force), items, opts
+    return make_plan(cfg, items, opts, facts.env(), force), items, opts
 
 
 def plan(cfg: Config, facts: Facts) -> None:

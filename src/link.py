@@ -206,7 +206,7 @@ def _hook_digest(cfg: Config, folder: str, env: dict[str, str]) -> str | None:
     return _sha(script.read_bytes() + json.dumps(env, sort_keys=True).encode()) if script.is_file() else None
 
 
-def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: dict[str, str],
+def make_plan(cfg: Config, items: dict[str, Item], hook_opts: dict[str, dict], env: dict[str, str],
               force: bool = False) -> Plan:
     """Diff desired items and hooks against state; touches nothing. force redoes everything we own."""
     files = read_state(cfg)["files"]
@@ -255,8 +255,8 @@ def make_plan(cfg: Config, items: dict[str, Item], hook_keys: list[str], env: di
                 conflicts.append(dst)
 
     recorded = _hooks_state(cfg)
-    enabled = {f: d for f in hook_keys if (d := _hook_digest(cfg, f, env))}
-    install = [f for f, d in enabled.items() if force or recorded.get(f) != d]
+    enabled = {f: d for f in hook_opts if (d := _hook_digest(cfg, f, env))}
+    install = [f for f, d in enabled.items() if force or hook_opts[f].get("always_run") or recorded.get(f) != d]
     uninstall = [f for f in recorded if f not in enabled or f in install]
     return Plan(actions, conflicts, uninstall, install)
 

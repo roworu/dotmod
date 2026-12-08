@@ -1,5 +1,9 @@
 # changelog
 
+## 0.1.8
+
+- `always_run = true` in `module.toml` reruns the module's hook on every `apply`, even if nothing changed
+
 ## 0.1.7
 
 - `plan` and `apply` group changes under `files (N)`, `hooks (N)` and `conflicts (N)` headers, with a blank line before the prompt

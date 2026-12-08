@@ -111,7 +111,7 @@ sys.exit(code)
 
 def options(mod: Module) -> dict:
     """The module.toml keys that change how its hooks run."""
-    return {"live": bool(mod.meta.get("live", False)), "network": bool(mod.meta.get("network", False))}
+    return {k: bool(mod.meta.get(k, False)) for k in ("live", "network", "always_run")}
 
 
 # ---- static lint ---------------------------------------------------------------------------

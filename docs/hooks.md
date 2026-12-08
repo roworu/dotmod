@@ -29,7 +29,8 @@ after it, so it must do the whole job.
 
 `uninstall()` takes away exactly what `install()` put in place. Hooks touch only `$HOME` and user
 config, never `sudo`. A hook re-runs only when its source or facts change, and undo uses the source
-that was installed. dotmod checks that the two functions mirror each other:
+that was installed. With `always_run = true` in `module.toml`, it is undone and re-run on every
+`apply`, e.g. to fetch the latest release. dotmod checks that the two functions mirror each other:
 
 - `leftover`: `install()` created a path that `uninstall()` didn't remove. dotmod reports it, keeps it in state and retries it on the next `apply`.
 - `stray`: `uninstall()` touched a path that `install()` never did. dotmod rejects the whole run.

@@ -41,6 +41,7 @@ root = "~/.config/ghostty"                 # default "~", %VAR% is expanded
 exclude = []                               # globs of common files to skip
 live = false                               # hook can't be sandboxed (see [hooks](hooks.md))
 network = false                            # hook may use the network
+always_run = false                         # rerun the hook on every apply
 
 [os.windows]                               # any top-level key, overridden on that os
 root = "%LOCALAPPDATA%/ghostty"
