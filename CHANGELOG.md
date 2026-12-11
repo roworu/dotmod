@@ -3,6 +3,7 @@
 ## 0.1.10
 
 - live and traced hooks can use `shutil.rmtree` and `tempfile.TemporaryDirectory`: their removals are no longer taken for writes into the dotfiles repo, and removing a dir `install()` never touched is rejected before any file in it goes
+- the hook template from `dotmod new --hook` no longer trips dotmod's own lint warning
 - a stored `uninstall()` blocked for writing into the dotfiles repo is retried with the repo's `_hook.py`, so a fixed hook gets unstuck
 
 ## 0.1.9

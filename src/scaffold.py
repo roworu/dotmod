@@ -33,7 +33,7 @@ def install() -> None:
 
 def uninstall() -> None:
     MARKER.unlink(missing_ok=True)
-    for d in MARKER.parents[:2]:
+    for d in (MARKER.parent, MARKER.parent.parent):
         if d.is_dir() and not any(d.iterdir()):
             d.rmdir()
 '''
