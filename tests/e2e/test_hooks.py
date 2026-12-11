@@ -272,6 +272,33 @@ def test_a_rejected_stored_undo_falls_back_to_the_fixed_repo_source(env, bwrap):
     assert not marker(env, "stray").exists()
 
 
+
+REWRITE = '''\
+from pathlib import Path
+
+SETTINGS = Path.home() / ".app/settings.json"
+
+
+def install() -> None:
+    SETTINGS.write_bytes(SETTINGS.read_bytes())
+
+
+def uninstall() -> None:
+    SETTINGS.write_bytes(SETTINGS.read_bytes())
+'''
+
+
+def test_a_stored_undo_blocked_for_a_repo_write_falls_back_to_the_fixed_repo_source(env):
+    # the stored uninstall() writes back through a linked file, so without the fallback
+    # every later apply fails on it, even with a fixed _hook.py in the repo
+    env.module("app", {".app/settings.json": "{}\n"}, hook=hook("h"), toml="live = true\n")
+    env.use("app")
+    env.ok("apply", "--yes")
+    next(env.state.rglob("_hook.py")).write_text(REWRITE)  # as if the installed source had been the bad one
+    env.write(env.repo / "modules/app/_hook.py", hook("h") + "# fixed\n")
+    env.ok("apply", "--yes")
+    assert (env.repo / "modules/app/.app/settings.json").read_text() == "{}\n"
+
 def test_static_lint_warns_in_plan_and_check_without_failing(env):
     env.module("m", hook=LEFTOVER)
     env.use("m")

@@ -80,20 +80,36 @@ def note(op, path, is_dir=False, follow=False):
     touched.append({"path": path, "op": op, "dir": is_dir})
 
 
+def at(path, dir_fd):
+    # rmtree removes by dir fd + bare name: resolve against that dir, not the cwd
+    if dir_fd is None or dir_fd < 0 or isinstance(path, int) or os.path.isabs(path):
+        return path
+    try:
+        base = os.readlink(f"/proc/self/fd/{dir_fd}")
+    except OSError:
+        import fcntl  # macos
+        base = os.fsdecode(fcntl.fcntl(dir_fd, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\\0"))
+    return os.path.join(base, os.fsdecode(path))
+
+
 def audit(event, args):
     if event == "open" and args[2] & WRITE:
         note("changed" if os.path.lexists(args[0]) else "created", args[0], follow=True)
-    elif event == "os.mkdir" and not os.path.lexists(args[0]):
-        note("created", args[0], True)
-    elif event in ("os.remove", "os.rmdir") and os.path.lexists(args[0]):
-        note("removed", args[0])
+    elif event == "os.mkdir" and not os.path.lexists(at(args[0], args[2])):
+        note("created", at(args[0], args[2]), True)
+    elif event in ("os.remove", "os.rmdir") and os.path.lexists(at(args[0], args[1])):
+        note("removed", at(args[0], args[1]))
     elif event == "os.rename":
-        note("removed", args[0])
-        note("created", args[1])
-    elif event in ("os.chmod", "os.truncate"):
+        note("removed", at(args[0], args[2]))
+        note("created", at(args[1], args[3]))
+    elif event == "os.chmod":
+        note("changed", at(args[0], args[2]), follow=True)
+    elif event == "os.truncate":
         note("changed", args[0], follow=True)
-    elif event in ("os.symlink", "os.link"):
-        note("created", args[1])
+    elif event == "os.symlink":
+        note("created", at(args[1], args[2]))
+    elif event == "os.link":
+        note("created", at(args[1], args[3]))
     elif event in ("subprocess.Popen", "os.system"):
         state["sub"] = True
 
@@ -566,8 +582,8 @@ def uninstall_hooks(cfg: Config, env: dict[str, str], folders: list[str] | None 
         allowed = [t["path"] for t in rec["touched"]] if rec else None
         try:
             out = execute(cfg, script, "uninstall", _hook_env(cfg, folder, env), rec or {}, allowed)
-            if out.strays and script == stored and repo.is_file() and repo.read_bytes() != stored.read_bytes():
-                # a rejected stored undo would fail forever: try the repo source, same checks
+            if (out.strays or out.tail.startswith("blocked write")) and script == stored and repo.is_file() and repo.read_bytes() != stored.read_bytes():
+                # a rejected or blocked stored undo would fail forever: try the repo source, same checks
                 step("", "retrying with the repo's _hook.py")
                 out = execute(cfg, repo, "uninstall", _hook_env(cfg, folder, env), rec or {}, allowed)
             if out.sub:

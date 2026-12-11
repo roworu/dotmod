@@ -1,4 +1,5 @@
-"""Shapes hooks take in real repos: facts, parts, helpers, modes, symlinks, bulk files, odd output and exits."""
+"""Shapes hooks take in real repos: facts, parts, helpers, modes, symlinks, bulk files, rmtree, build caches,
+odd output and exits."""
 
 import os
 import subprocess
@@ -174,6 +175,162 @@ def test_hook_writing_hundreds_of_files_commits_and_removes_them_all(env, toml):
     env.ok("remove")
     assert env.tree() == {}
 
+
+
+CHMOD_LINK = '''\
+from pathlib import Path
+
+BIN = Path.home() / ".local/bin/tool"
+
+
+def install() -> None:
+    # a "make the linked scripts executable" hook: chmod follows the link into the repo
+    BIN.chmod(BIN.stat().st_mode | 0o111)
+
+
+def uninstall() -> None:
+    pass
+'''
+
+
+@pytest.mark.parametrize("toml", SANDBOX_MODES)
+def test_chmod_through_a_linked_file_is_blocked_and_the_repo_mode_kept(env, toml):
+    mod = env.module("scripts", {".local/bin/tool": "#!/bin/sh\n"}, hook=CHMOD_LINK, toml=toml)
+    (mod / ".local/bin/tool").chmod(0o644)
+    env.use("scripts")
+    r = env.dm("apply", "--yes")
+    assert not r.ok and "scripts install: blocked write to ~/.local/bin/tool" in r.out
+    assert (mod / ".local/bin/tool").stat().st_mode & 0o777 == 0o644
+
+
+# ---- rmtree and temp dirs: removals by dir fd + bare name ------------------------------------------
+
+RMTREE = '''\
+import shutil
+from pathlib import Path
+
+D = Path.home() / "tool_source"
+
+
+def install() -> None:
+    D.mkdir()
+    (D / "README.md").write_text("upstream readme\\n")
+
+
+def uninstall() -> None:
+    shutil.rmtree(D)
+'''
+
+
+@pytest.mark.parametrize("toml", SANDBOX_MODES)
+def test_rmtree_of_a_dir_holding_a_name_that_is_also_in_the_cwd_is_not_a_repo_write(env, toml):
+    # rmtree unlinks by dir fd + bare name; the tracer must not resolve that name
+    # against dotmod's cwd, here the repo with its own README.md
+    env.write(env.repo / "README.md", "repo readme\n")
+    env.module("tool", hook=RMTREE, toml=toml)
+    env.use("tool")
+    env.ok("apply", "--yes")
+    env.ok("remove")
+    assert not (env.home / "tool_source").exists()
+    assert (env.repo / "README.md").read_text() == "repo readme\n"
+
+
+RMTREE_FOREIGN = '''\
+import shutil
+from pathlib import Path
+
+
+def install() -> None:
+    (Path.home() / "mine").write_text("x")
+
+
+def uninstall() -> None:
+    (Path.home() / "mine").unlink()
+    shutil.rmtree(Path.home() / "users-dir", ignore_errors=True)
+'''
+
+
+@pytest.mark.parametrize("toml", SANDBOX_MODES)
+def test_rmtree_of_a_dir_install_never_touched_is_rejected_and_its_files_kept(env, toml):
+    # install() skipped the dir (the tool was found elsewhere), but uninstall() still removes it
+    env.module("m", hook=RMTREE_FOREIGN, toml=toml)
+    env.use("m")
+    env.ok("apply", "--yes")
+    env.write(env.home / "users-dir/notes.txt", "keep me\n")
+    assert "stray" in env.fail("remove").out
+    assert (env.home / "users-dir/notes.txt").read_text() == "keep me\n"
+
+
+TMPDIR_HOOK = '''\
+import tempfile
+from pathlib import Path
+
+OUT = Path.home() / "out"
+
+
+def install() -> None:
+    # a scratch dir for a tool's cache, cleaned up by TemporaryDirectory (rmtree)
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "README.md").write_text("scratch\\n")
+    OUT.write_text("x")
+
+
+def uninstall() -> None:
+    OUT.unlink(missing_ok=True)
+'''
+
+
+@pytest.mark.parametrize("toml", SANDBOX_MODES)
+def test_a_temporary_directory_cleaned_up_inside_a_hook_is_not_a_repo_write(env, toml):
+    env.write(env.repo / "README.md", "repo readme\n")
+    env.module("scratch", hook=TMPDIR_HOOK, toml=toml)
+    env.use("scratch")
+    env.ok("apply", "--yes")
+    env.ok("remove")
+    assert (env.repo / "README.md").read_text() == "repo readme\n"
+
+
+# ---- build caches -----------------------------------------------------------------------------------
+
+CACHE = '''\
+import subprocess
+from pathlib import Path
+
+SRC = Path.home() / ".local/bin/tool_source"
+MARKER = SRC / ".built"
+
+
+def install() -> None:
+    # git clone + build by subprocess, kept as cache; python writes only the stamp
+    subprocess.run(["sh", "-c", f"mkdir -p {{SRC}} && echo obj > {{SRC}}/build.o"], check=True)
+    MARKER.write_text("v{version}\\n")
+
+
+def uninstall() -> None:
+    MARKER.unlink(missing_ok=True)
+'''
+
+
+def test_a_live_hook_keeps_its_subprocess_built_cache_across_a_reinstall(env):
+    env.module("build", hook=CACHE.format(version=1), toml=LIVE)
+    env.use("build")
+    env.ok("apply", "--yes")
+    env.write(env.repo / "modules/build/_hook.py", CACHE.format(version=2))
+    env.ok("apply", "--yes")
+    src = env.home / ".local/bin/tool_source"
+    assert (src / "build.o").read_text() == "obj\n"
+    assert (src / ".built").read_text() == "v2\n"
+
+
+@pytest.mark.sandboxed
+def test_a_sandboxed_hook_keeping_its_build_cache_is_a_leftover(env):
+    # the same hook in the sandbox: everything the build wrote is install()'s, so keeping it fails
+    env.module("build", hook=CACHE.format(version=1))
+    env.use("build")
+    env.ok("apply", "--yes")
+    env.write(env.repo / "modules/build/_hook.py", CACHE.format(version=2))
+    r = env.fail("apply", "--yes")
+    assert "leftover" in r.out and "tool_source" in r.out
 
 # ---- output and exits -----------------------------------------------------------------------------
 

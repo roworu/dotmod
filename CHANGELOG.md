@@ -1,5 +1,10 @@
 # changelog
 
+## 0.1.10
+
+- live and traced hooks can use `shutil.rmtree` and `tempfile.TemporaryDirectory`: their removals are no longer taken for writes into the dotfiles repo, and removing a dir `install()` never touched is rejected before any file in it goes
+- a stored `uninstall()` blocked for writing into the dotfiles repo is retried with the repo's `_hook.py`, so a fixed hook gets unstuck
+
 ## 0.1.9
 
 - `doctor` says why the bwrap sandbox is unavailable (e.g. bwrap missing or older than 0.11.0)
