@@ -80,11 +80,11 @@ Make one module per app, not one per os. Pick the simplest tool that works:
 
 Later wins:
 
-- keys: top-level, then `[os.<os>]`, then matching `[[part]]`s
+- keys: top-level, then `[os.<os>]`
 - files: common files minus `exclude`, then `_<os>/`, then matching part folders
 
 `plan` shows which part a file came from. A `_hook.py` in an os or part folder replaces the common
-one the same way.
+one the same way. A part folder is never linked as common files, even when its name has no `_`.
 
 ## Facts
 

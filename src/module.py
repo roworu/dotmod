@@ -65,7 +65,9 @@ def load_module(cfg: Config, name: str, facts: Facts) -> Module:
         when = part.get("when", {})
         if all(text(facts.get(k)) == text(v) for k, v in when.items()):
             parts.append(part["dir"])
-    _walk(path, "", mod.files, True, meta.get("exclude", []))
+    # part folders hold files for their part only, `_` or not
+    skip = meta.get("exclude", []) + [f"{part['dir']}/*" for part in meta.get("part", [])]
+    _walk(path, "", mod.files, True, skip)
     for part in parts:
         if part and (path / part).is_dir():
             _walk(path / part, part, mod.files, False, [])

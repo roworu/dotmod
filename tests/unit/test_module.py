@@ -36,6 +36,7 @@ def test_load_module_layers_files_and_hooks(cfg, facts, monkeypatch):
         "__pycache__/x.pyc": "", "sub/.mypy_cache/y": "", "skip.log": "", "keep.txt": "",
         "_linux/.b": "linux", "_linux/_hook.py": "", "_macos/.c": "mac",
         "_amd/.a": "amd", "_amd/_hook.py": "", "_intel/.a": "intel", "amd/.z": "plain dir",
+        "plain/.p": "an unmatched part without _",
     }, toml='''\
 exclude = ["*.log"]
 [[part]]
@@ -46,6 +47,9 @@ dir = "_intel"
 when = { gpu = "intel" }
 [[part]]
 dir = "missing"
+[[part]]
+dir = "plain"
+when = { gpu = "intel" }
 [os.linux]
 description = "on linux"
 ''')
