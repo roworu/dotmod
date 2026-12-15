@@ -1,5 +1,15 @@
 # changelog
 
+## 0.2.0
+
+- simpler and sturdier: dotmod no longer tracks what hooks write. No bwrap sandbox, no tracing, no leftover or stray checks, no stored hook sources, no `hook check`; `doctor` no longer runs hooks
+- hooks run as plain python from the repo (`__file__` works), get `DOTMOD_MODULE_DIR` and `DOTMOD_PROFILE`, and must be safe to rerun: a changed hook reruns `install()` without an `uninstall()` first; `uninstall()` is optional
+- a symlink into the repo's `modules/` (or at the source `state.json` recorded, for a moved repo) is dotmod's even without state, and a lost state is rebuilt by the next `apply`
+- `apply --adopt` takes over files in the way: a file is moved into the module and linked, a copy's target is kept as `.bak`
+- `plan` and `apply` output: files grouped by module under `Files`, `Hooks` and `Conflicts` sections, one `✓`/`✗` line per step with hook output indented, colors on a terminal (`NO_COLOR` turns them off); errors print `error: <reason>`
+- removed: facts (`dotmod facts`, `--fact`, probes, profile `facts`), `{{if}}` condition blocks, `[[part]]` folders, and the `module.toml` keys `root`, `depends`, `conflicts`, `live`, `network` and `always_run`. Use `_<os>/` folders, profiles and `DOTMOD_PROFILE` in hooks instead
+- empty dirs left by removed files are pruned up to `$HOME`; state from older versions is read and upgraded, and every hook runs `install()` once after the upgrade
+
 ## 0.1.10
 
 - a `[[part]]` folder whose name has no `_` is no longer linked as common files when its `when` doesn't match

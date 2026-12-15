@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dotmod"
-version = "0.1.10"
-description = "dotfiles manager: modules, per-host profiles, reversible hooks, age secrets"
+version = "0.2.0"
+description = "dotfiles manager: modules, per-host profiles, hooks, age secrets"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
@@ -18,4 +18,3 @@ force-include = { "src" = "dotmod" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests/e2e"]
-markers = ["bwrap: needs a working bubblewrap (rootless user namespaces)"]

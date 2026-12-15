@@ -1,1 +1,1 @@
-conflicts = ["git_windows"]
+description = "git config"

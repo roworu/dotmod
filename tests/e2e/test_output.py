@@ -1,4 +1,4 @@
-"""What plan/apply/remove print: short plan, hook output set apart, problems listed last."""
+"""What plan/apply/remove print: files grouped by module, hook output set apart, problems listed last."""
 
 import re
 
@@ -14,45 +14,26 @@ def helper() -> None:
 
 
 def uninstall() -> None:
-    pass
-"""
-
-STRAY_CAUGHT = """\
-from pathlib import Path
-
-H = Path.home()
-
-
-def install() -> None:
-    (H / "mine").write_text("x")
-
-
-def uninstall() -> None:
-    (H / "mine").unlink(missing_ok=True)
-    try:
-        (H / "not-mine").write_text("x")
-    except OSError as e:
-        raise RuntimeError(str(e))
-"""
-
-SUBPROCESS = """\
-import subprocess
-
-
-def install() -> None:
-    subprocess.run(["true"], check=True)
-
-
-def uninstall() -> None:
-    subprocess.run(["true"], check=True)
+    raise RuntimeError("undo boom")
 """
 
 
-def test_plan_shows_home_as_tilde(env):
+def test_plan_shows_home_as_tilde_grouped_by_module(env):
     env.module("m", {".config/m/f": "x"})
-    env.use("m")
+    env.module("n", {".n": "x"})
+    env.use("m", "n")
     r = env.ok("plan")
     assert r.has("+link", "~/.config/m/f") and str(env.home) not in r.out
+    assert re.search(
+        r"^Files  2 to change\n  m\n    \+ ~/.config/m/f\n  n\n    \+ ~/.n$",
+        r.out,
+        re.MULTILINE,
+    ), r.out
+
+
+def test_plan_header_names_the_profile_and_module_count(env):
+    env.use("plain", "scripts")
+    assert re.search(r"^dotmod · t  2 modules · ", env.ok("plan").out, re.MULTILINE)
 
 
 def test_force_counts_unchanged_files_instead_of_listing_them(env):
@@ -66,62 +47,55 @@ def test_force_counts_unchanged_files_instead_of_listing_them(env):
         and not r.has("+link", "~/.a")
         and not r.has("+link", "~/.b")
     )
-    assert "2 unchanged files (--force)" in r.out
-    assert (
-        r.has("hook", "m rerun")
-        and not r.has("hook", "m install")
-        and not r.has("hook", "m uninstall")
-    )
+    assert "2 unchanged files redone (--force)" in r.out
+    assert r.has("hook", "m install")
 
 
-def test_hook_output_is_indented_under_its_step(env):
+def test_apply_reports_progress_in_short_lines(env):
     env.module(
         "m",
+        {".a": "x"},
         hook=hook("h").replace(
             "def install() -> None:\n", "def install() -> None:\n    print('hello')\n"
         ),
     )
     env.use("m")
     r = env.apply()
-    assert re.search(r"^install\s+m\n\s+│ hello$", r.out, re.MULTILINE), r.out
+    assert re.search(
+        r"^✓ files 1 linked\n▸ m install\n  │ hello\n✓ m install  \d+\.\ds$",
+        r.out,
+        re.MULTILINE,
+    ), r.out
+    assert r.out.rstrip().endswith("✓ done")
 
 
 def test_failed_install_shows_only_hook_frames_and_is_summed_up_last(env):
-    env.module("m", hook=RAISES, toml="live = true\n")
+    env.module("m", hook=RAISES)
     env.module("ok", hook=hook("ok"))
     env.use("m", "ok")
     r = env.fail("apply", "--yes")
     assert "<string>" not in r.out and "importlib" not in r.out
-    assert "in helper" in r.out
-    tail = r.out[r.out.index("!!! 1 hook problem") :]
+    assert "in helper" in r.out and "✗ m install failed" in r.out
+    tail = r.out[r.out.index("✗ 1 hook failed") :]
     assert "m install: RuntimeError: boom" in tail and "`dotmod apply`" in tail
 
 
-def test_stray_undo_shows_no_traceback_and_skips_the_reinstall(env):
-    env.module("m", hook=STRAY_CAUGHT, toml="live = true\n")
-    env.use("m")
-    env.apply()
-    r = env.fail("apply", "--yes", "--force")
-    assert "Traceback" not in r.out
-    assert "m undo: stray write to ~/not-mine" in r.out
-    assert "m install: skipped, its undo failed" in r.out
-    assert not (env.home / "not-mine").exists()
-
-
-def test_subprocess_note_is_printed_once(env):
-    env.module("m", hook=SUBPROCESS, toml="live = true\n")
-    env.use("m")
-    env.apply()
-    r = env.apply("--force")
-    assert r.out.count("ran subprocesses") == 1
-
-
 def test_remove_lists_problems_last(env):
-    env.module("m", hook=STRAY_CAUGHT, toml="live = true\n")
+    env.module("m", hook=RAISES.replace("    helper()\n", "    pass\n"))
     env.use("m")
     env.apply()
     r = env.fail("remove")
-    assert r.out.rstrip().endswith("Fix the hook, then run `dotmod remove` again.")
+    assert "m uninstall: RuntimeError: undo boom" in r.out
+    assert r.out.rstrip().endswith("fix the hook, then run `dotmod remove` again")
+
+
+def test_errors_are_one_line(env):
+    env.use("ghost")
+    r = env.fail("plan")
+    assert (
+        r.out.strip().splitlines()[-1]
+        == "error: module 'ghost' not found under modules/"
+    )
 
 
 def test_tool_cache_dirs_in_a_module_are_not_linked(env):

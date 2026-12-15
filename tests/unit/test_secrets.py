@@ -7,6 +7,7 @@ import pytest
 
 from conftest import write
 from dotmod import secrets
+from dotmod.config import DotmodError
 
 needs_age = pytest.mark.skipif(not (shutil.which("age") and shutil.which("age-keygen")), reason="needs age")
 
@@ -45,7 +46,7 @@ def test_age_bin_from_env(monkeypatch, tmp_path):
 
 def test_age_bin_env_must_be_a_file(monkeypatch, tmp_path):
     monkeypatch.setenv("DOTMOD_AGE", str(tmp_path / "nope"))
-    with pytest.raises(SystemExit, match="is not a file"):
+    with pytest.raises(DotmodError, match="is not a file"):
         secrets.age_bin()
 
 
@@ -55,7 +56,7 @@ def test_age_bin_version_check(monkeypatch, tmp_path, version, ok):
     if ok:
         assert secrets.age_bin()
     else:
-        with pytest.raises(SystemExit, match="need age >= 1.3.0"):
+        with pytest.raises(DotmodError, match="need age >= 1.3.0"):
             secrets.age_bin()
 
 
@@ -66,7 +67,7 @@ def test_age_bin_bundled_then_path(monkeypatch, tmp_path):
     secrets.age_bin.cache_clear()
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "none"))
     monkeypatch.setattr(shutil, "which", lambda name, path=None: None)
-    with pytest.raises(SystemExit, match="age not found"):
+    with pytest.raises(DotmodError, match="age not found"):
         secrets.age_bin()
 
 
@@ -77,14 +78,14 @@ def test_keygen_bin(monkeypatch, tmp_path):
     assert secrets.keygen_bin() == str(keygen)
     keygen.unlink()
     monkeypatch.setattr(shutil, "which", lambda name, path=None: None)
-    with pytest.raises(SystemExit, match="age-keygen not found"):
+    with pytest.raises(DotmodError, match="age-keygen not found"):
         secrets.keygen_bin()
 
 
 # ---- identity ---------------------------------------------------------------------------------
 
 def test_identity_missing(cfg):
-    with pytest.raises(SystemExit, match="run `dotmod keys init`"):
+    with pytest.raises(DotmodError, match="run `dotmod keys init`"):
         secrets.identity_text(cfg)
 
 
@@ -110,7 +111,7 @@ def test_identity_protected_wrong_passphrase(cfg, monkeypatch, tmp_path):
     write(cfg.identity, "age-encryption.org/v1\n...")
     age = fake_bin(tmp_path / "age", '[ "$1" = --version ] && echo v1.3.1 && exit 0; exit 1\n')
     monkeypatch.setenv("DOTMOD_AGE", str(age))
-    with pytest.raises(SystemExit, match="wrong passphrase"):
+    with pytest.raises(DotmodError, match="wrong passphrase"):
         secrets.identity_text(cfg)
 
 
@@ -135,10 +136,10 @@ def test_decrypt_without_a_secrets_file(cfg):
 @needs_age
 def test_decrypt_and_encrypt_failures(keyed, tmp_path):
     bad = write(tmp_path / "bad.age", "not age")
-    with pytest.raises(SystemExit, match="cannot decrypt"):
+    with pytest.raises(DotmodError, match="cannot decrypt"):
         secrets.decrypt_bytes(secrets.identity_text(keyed), bad)
     keyed.recipients.write_text("garbage\n")
-    with pytest.raises(SystemExit, match="encryption failed"):
+    with pytest.raises(DotmodError, match="encryption failed"):
         secrets.encrypt_bytes(keyed, b"x")
 
 
@@ -162,14 +163,14 @@ def test_edit_creates_updates_and_keeps(keyed, monkeypatch, tmp_path, capsys):
 
 
 def test_edit_needs_a_secrets_section(cfg):
-    with pytest.raises(SystemExit, match=r"no \[secrets\] section"):
+    with pytest.raises(DotmodError, match=r"no \[secrets\] section"):
         secrets.edit(cfg)
 
 
 def test_failed_editor_changes_nothing_and_removes_the_temp_file(monkeypatch, tmp_path):
     seen = tmp_path / "seen"
     editor(monkeypatch, tmp_path, f'echo "$1" > {seen}; exit 3\n')
-    with pytest.raises(SystemExit, match="editor failed"):
+    with pytest.raises(DotmodError, match="editor failed"):
         secrets._edit_bytes(b"x", ".env")
     assert not Path(seen.read_text().strip()).exists()
 

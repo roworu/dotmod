@@ -1,6 +1,6 @@
 # dotmod
 
-A dotfiles manager with modules, per-host profiles, reversible hooks and post-quantum age secrets.
+A dotfiles manager with modules, per-host profiles, hooks and post-quantum age secrets.
 "home-manager without nix", in one binary.
 
 **Docs:** <https://roworu.github.io/dotmod/>
@@ -8,10 +8,10 @@ A dotfiles manager with modules, per-host profiles, reversible hooks and post-qu
 ## Features
 
 - symlinks module files into `$HOME`, and `dotmod remove` undoes exactly that
-- one module per app, with `_linux/`, `_macos/` and `_windows/` parts
-- profiles per machine, and facts for `{{if}}` blocks
+- one module per app, with `_linux/`, `_macos/` and `_windows/` folders
+- profiles per machine
 - secrets with age (post-quantum), as `{{KEY}}` placeholders or whole `.age` files
-- sandboxed `_hook.py` hooks for anything that is not a file
+- plain python `_hook.py` hooks for anything that is not a file
 
 ## Install
 

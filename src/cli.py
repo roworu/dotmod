@@ -11,12 +11,11 @@ from collections.abc import Iterator
 from importlib.metadata import version
 from pathlib import Path
 
-from dotmod import hooks, keys, scaffold, secrets
+from dotmod import hooks, keys, scaffold, secrets, ui
 from dotmod.config import Config, DotmodError, edit_profile_modules, load
-from dotmod.facts import Facts, set_machine_fact
-from dotmod.module import load_module, resolve
-from dotmod.link import (Item, Plan, apply_files, desired_items, drift, log, make_plan, paint, print_plan,
-                         pull, step, unlink_modules)
+from dotmod.link import (Item, Plan, apply_files, desired_items, drift, make_plan, print_plan, pull,
+                         read_state, unlink_all)
+from dotmod.module import Module, load_module, resolve
 
 
 def elevate_if_needed() -> None:
@@ -32,7 +31,7 @@ def elevate_if_needed() -> None:
             pass
     if ctypes.windll.shell32.IsUserAnAdmin():
         return  # already admin, let link_modules() report the failure
-    log("Symlinks need admin (no Developer Mode), relaunching elevated...")
+    ui.info("symlinks need admin (no Developer Mode), relaunching elevated...")
     # the outer quotes are stripped by cmd /c, pause keeps the admin window readable
     args = " ".join(f'"{a}"' for a in ["-m", "dotmod", *sys.argv[1:]])
     cmd = f'""{sys.executable}" {args} & pause"'
@@ -50,7 +49,7 @@ def state_lock(cfg: Config) -> Iterator[None]:
         name = "Local\\dotmod-" + hashlib.sha256(str(cfg.state_dir).lower().encode()).hexdigest()[:16]
         h = k32.CreateMutexW(None, False, name)
         if k32.WaitForSingleObject(h, 0) == 0x102:  # WAIT_TIMEOUT
-            log("Waiting for another dotmod run to finish...")
+            ui.info("waiting for another dotmod run to finish...")
             k32.WaitForSingleObject(h, 0xFFFFFFFF)
         try:
             yield
@@ -67,89 +66,91 @@ def state_lock(cfg: Config) -> Iterator[None]:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            log("Waiting for another dotmod run to finish...")
+            ui.info("waiting for another dotmod run to finish...")
             fcntl.flock(fd, fcntl.LOCK_EX)
         yield
     finally:
         os.close(fd)
 
 
-def _plan(cfg: Config, facts: Facts, force: bool = False) -> tuple[Plan, dict[str, Item], dict[str, dict]]:
-    modules, notes = resolve(cfg, facts)
-    items = desired_items(cfg, modules, facts, secrets.decrypt(cfg))
+def _plan(cfg: Config, force: bool = False, adopt: bool = False) -> tuple[Plan, dict[str, Item], dict[str, Module]]:
+    modules, notes = resolve(cfg)
+    ui.head(f"dotmod · {cfg.profile}", f"{len(modules)} module{'s' * (len(modules) != 1)} · {ui.tilde(cfg.root)}")
     for note in notes:
-        print(note)
-    facts.print_probes()
-    opts = {h: hooks.options(m) for m in modules for h in m.hooks}
-    return make_plan(cfg, items, opts, facts.env(), force), items, opts
+        ui.row("·", note, "dim")
+    items = desired_items(cfg, modules, secrets.decrypt(cfg))
+    with_hook = {m.name: m for m in modules if m.hook}
+    p = make_plan(cfg, items, {n: hooks.digest(m) for n, m in with_hook.items()}, force, adopt)
+    print()
+    return p, items, with_hook
 
 
-def plan(cfg: Config, facts: Facts) -> None:
+def plan(cfg: Config) -> None:
     """Show what apply would do, changing nothing."""
-    p, _, opts = _plan(cfg, facts)
+    p = _plan(cfg)[0]
+    if p.empty() and not p.conflicts:
+        ui.ok("nothing to do")
     print_plan(p)
-    for folder in p.hooks_install:
-        hooks.warn_lint(folder, cfg.modules_dir / folder / "_hook.py")
-    hooks.preview(cfg, facts.env(), p.hooks_install, opts)
 
 
-def apply(cfg: Config, facts: Facts, yes: bool, force: bool = False) -> None:
-    """Incremental: undo changed/disabled hooks and files, link what's missing, run new hooks.
+def apply(cfg: Config, yes: bool, force: bool = False, adopt: bool = False) -> None:
+    """Link what's missing, remove what's no longer wanted, run new or changed hooks.
 
-    force relinks/rerenders every managed file and reruns every hook.
+    force relinks/rerenders every file and reruns every hook; adopt takes over foreign files.
     """
     elevate_if_needed()
-    p, items, opts = _plan(cfg, facts, force)
-    print_plan(p)
+    p, items, with_hook = _plan(cfg, force, adopt)
     if p.conflicts:
-        sys.exit("!!! refusing to overwrite files dotmod doesn't manage")
+        print_plan(p)
+        raise DotmodError("refusing to overwrite files dotmod doesn't manage (see Conflicts)")
     if p.empty():
-        print(">>> Nothing to do")
+        apply_files(cfg, p, items)  # only records files already in place
+        ui.ok("nothing to do")
         return
+    print_plan(p)
     if not yes:
         try:
-            answer = input("\nApply? [Y/n] ")
+            answer = input(f"\n{ui.paint('Apply?', 'bold')} [Y/n] ")
         except EOFError:
             answer = "n"  # no tty: never apply unasked
         if answer.strip().lower() not in ("", "y", "yes"):
             sys.exit("aborted")
-
-    failed = hooks.uninstall_hooks(cfg, facts.env(), p.hooks_uninstall)
+    print()
+    failed = {f"{k} uninstall": v for k, v in hooks.uninstall(cfg, p.hooks_uninstall).items()}
     apply_files(cfg, p, items)
     if p.actions:
-        step("files", f"{len(p.actions)} changed")
-    # last, so a failing hook can't skip linking; a hook whose undo failed isn't reinstalled
-    bad = hooks.install_hooks(cfg, facts.env(), [h for h in p.hooks_install if h not in failed], opts)
-    skipped = [h for h in p.hooks_install if h in failed]
-    for h in skipped:
-        step("skip", f"{h} install (its undo failed)")
-    report(failed, bad, skipped, "dotmod apply")
-    print(">>> Done!")
+        counts: dict[str, int] = {}
+        for a in p.actions:
+            counts[a.op] = counts.get(a.op, 0) + 1
+        words = {"link": "linked", "render": "rendered", "remove": "removed", "adopt": "adopted",
+                 "backup": "backed up"}
+        ui.ok("files " + ", ".join(f"{n} {words[op]}" for op, n in counts.items()))
+    # last, so a failing hook can't skip linking
+    failed |= {f"{k} install": v for k, v in
+               hooks.install(cfg, [with_hook[n] for n in p.hooks_install]).items()}
+    report(failed, "dotmod apply")
+    print()
+    ui.ok(ui.paint("done", "bold"))
 
 
-def remove(cfg: Config, facts: Facts) -> None:
-    """Remove every file and hook effect dotmod manages in $HOME."""
-    log("Removing managed files...")
-    failed = hooks.uninstall_hooks(cfg, facts.env())
-    unlink_modules(cfg)
-    report(failed, {}, [], "dotmod remove")
-    log("All modules removed!")
+def remove(cfg: Config) -> None:
+    """Remove every file and undo every hook dotmod recorded."""
+    failed = {f"{k} uninstall": v for k, v in hooks.uninstall(cfg, list(read_state(cfg)["hooks"])).items()}
+    n = unlink_all(cfg)
+    ui.ok(f"files {n} removed")
+    report(failed, "dotmod remove")
 
 
-def report(undo: dict[str, list[str]], install: dict[str, str], skipped: list[str], again: str) -> None:
-    """Print the subprocess note, then every hook problem last where it's seen, and exit 1 if any."""
-    if hooks.UNTRACED:
-        print(paint(f"note: {', '.join(sorted(hooks.UNTRACED))} ran subprocesses, whose writes aren't "
-                    "traced: check them with `dotmod hook <module> check`", "yellow"))
-    lines = [f"{h} undo: {p}" for h, ps in undo.items() for p in ps]
-    lines += [f"{h} install: {why}" for h, why in install.items()]
-    lines += [f"{h} install: skipped, its undo failed" for h in skipped]
-    if lines:
-        sys.stdout.flush()
-        n = len(lines)
-        sys.exit("\n".join([paint(f"\n!!! {n} hook problem{'s' * (n > 1)}:", "red"),
-                            *(f"    {line}" for line in lines),
-                            f"Fix the hook, then run `{again}` again."]))
+def report(failed: dict[str, str], again: str) -> None:
+    """List hook failures last, where they're seen, and exit 1 if any."""
+    if failed:
+        n = len(failed)
+        print()
+        ui.fail(ui.paint(f"{n} hook{'s' * (n > 1)} failed", "bold"))
+        for what, why in failed.items():
+            ui.row(" ", f"{what}: {why}", "red")
+        print(f"  fix the hook, then run `{again}` again")
+        sys.exit(1)
 
 
 def main() -> None:
@@ -160,28 +161,23 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     pl = sub.add_parser("plan", help="show what apply would change")
     ap = sub.add_parser("apply", help="link enabled modules and run their hooks")
-    for p in (pl, ap):
-        p.add_argument("--fact", action="append", default=[], metavar="NAME=VALUE",
-                       help="set a fact for this run")
     ap.add_argument("--yes", "-y", action="store_true", help="don't ask for confirmation")
     ap.add_argument("--force", action="store_true", help="relink/rerender every file and rerun every hook")
+    ap.add_argument("--adopt", action="store_true",
+                    help="take over existing files: move them into the module (copies: keep a .bak)")
     sub.add_parser("init", help="scaffold a dotfiles repo").add_argument("path", type=Path, nargs="?",
                                                                          default=Path.cwd())
     nw = sub.add_parser("new", help="scaffold a module")
     nw.add_argument("module")
     nw.add_argument("--hook", action="store_true", help="add a hook template")
     sub.add_parser("status", help="report drift from what dotmod applied")
-    ho = sub.add_parser("hook", help="run or check one module's hook by hand")
+    ho = sub.add_parser("hook", help="run one module's hook by hand")
     ho.add_argument("module")
-    ho.add_argument("action", choices=["install", "uninstall", "check"])
-    sub.add_parser("doctor", help="check age and required tools")
+    ho.add_argument("action", choices=["install", "uninstall"])
+    sub.add_parser("doctor", help="check age, python and required tools")
     sub.add_parser("remove", help="remove everything dotmod put in $HOME")
     for name in ("enable", "disable"):
         sub.add_parser(name, help=f"{name} a module in the current profile").add_argument("module")
-    fa = sub.add_parser("facts", help="manage this machine's facts")
-    fa.add_argument("action", choices=["set"])
-    fa.add_argument("name")
-    fa.add_argument("value")
     k = sub.add_parser("keys", help="manage the age identity and recipients")
     k.add_argument("action", choices=["init", "show", "add-recipient", "rekey"])
     k.add_argument("recipient", nargs="?", help="age public key (add-recipient)")
@@ -189,11 +185,12 @@ def main() -> None:
     sec.add_argument("action", choices=["edit", "encrypt", "cat", "pull"])
     sec.add_argument("file", type=Path, nargs="?", help="module file (edit: .age file, default the env secrets)")
     args = parser.parse_args()
-    sys.stdout.reconfigure(errors="replace")  # hook output and │ on a non-utf8 console
+    sys.stdout.reconfigure(errors="replace")  # hook output and marks on a non-utf8 console
     try:
         run(args, parser)
     except DotmodError as exc:
-        sys.exit(f"!!! {exc}")
+        sys.stdout.flush()
+        sys.exit(ui.paint(f"error: {exc}", "red"))
     except KeyboardInterrupt:
         print("\naborted", file=sys.stderr)
         sys.exit(130)  # the shell convention for ctrl+c, without a traceback
@@ -208,39 +205,38 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         if args.command == "enable" and not (cfg.modules_dir / args.module).is_dir():
             raise DotmodError(f"module {args.module!r} not found under modules/")
         edit_profile_modules(cfg, args.module, args.command == "enable")
-        log(f"{args.command}d {args.module} in profile {cfg.profile}")
+        ui.ok(f"{args.command}d {args.module} in profile {cfg.profile}")
         if args.command == "disable" and args.module in load(args.repo, args.profile).modules:
-            print(f"    !!! {args.module} stays enabled: the profile inherits it via extends")
+            ui.warn(f"{args.module} stays enabled: the profile inherits it via extends")
     elif args.command == "new":
         scaffold.new(cfg, args.module, args.hook)
-        log(f"created module {args.module} at {cfg.modules_dir / args.module}")
+        ui.ok(f"created module {args.module} at {ui.tilde(cfg.modules_dir / args.module)}")
     elif args.command == "status":
         lines = drift(cfg)
-        print("\n".join(lines) or "clean")
+        for what, path in lines:
+            ui.row("!", ui.tilde(path), "yellow", what, indent=0)
         if lines:
             sys.exit(1)
+        ui.ok("clean")
     elif args.command == "hook":
         with state_lock(cfg):
-            hook_command(cfg, Facts(cfg, []), args.module, args.action)
+            hook_command(cfg, args.module, args.action)
     elif args.command == "doctor":
-        scaffold.doctor(cfg, Facts(cfg, []))
-    elif args.command == "facts":
-        set_machine_fact(cfg, args.name, args.value)
-        log(f"set fact {args.name}={args.value}")
+        scaffold.doctor(cfg)
     elif args.command == "plan":
-        plan(cfg, Facts(cfg, args.fact))
+        plan(cfg)
     elif args.command == "apply":
         with state_lock(cfg):
-            apply(cfg, Facts(cfg, args.fact), args.yes, args.force)
+            apply(cfg, args.yes, args.force, args.adopt)
     elif args.command == "remove":
         with state_lock(cfg):
-            remove(cfg, Facts(cfg, []))
+            remove(cfg)
     elif args.command == "keys":
         if args.action == "add-recipient":
             if not args.recipient:
                 parser.error("add-recipient needs a key")
             keys.add_recipient(cfg, args.recipient)
-            log("recipient in recipients.txt, run `dotmod keys rekey` to re-encrypt existing files")
+            ui.ok("recipient added to recipients.txt, run `dotmod keys rekey` to re-encrypt existing files")
         else:
             {"init": keys.init, "show": keys.show, "rekey": keys.rekey}[args.action](cfg)
     elif args.action == "edit" and not args.file:
@@ -251,21 +247,16 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         {"edit": secrets.edit_file, "encrypt": secrets.encrypt_file, "cat": secrets.cat,
          "pull": pull}[args.action](cfg, args.file)
         if args.action == "encrypt":
-            log(f"encrypted {args.file} -> {args.file}.age")
+            ui.ok(f"encrypted {args.file} -> {args.file}.age")
 
 
-def hook_command(cfg: Config, facts: Facts, name: str, action: str) -> None:
-    """Run a module's hook(s) by hand: install, uninstall or the fresh-home round trip check."""
-    if not (cfg.modules_dir / name).is_dir():
-        raise DotmodError(f"module {name!r} not found under modules/")
-    mod = load_module(cfg, name, facts)
-    if not mod.hooks:
+def hook_command(cfg: Config, name: str, action: str) -> None:
+    """Run a module's hook by hand, recording it like apply/remove do."""
+    mod = load_module(cfg, name)
+    if not mod.hook:
         raise DotmodError(f"module {name!r} has no hook")
-    opts = {h: hooks.options(mod) for h in mod.hooks}
-    again = f"dotmod hook {name} {action}"
     if action == "install":
-        report({}, hooks.install_hooks(cfg, facts.env(), mod.hooks, opts), [], again)
-    elif action == "uninstall":
-        report(hooks.uninstall_hooks(cfg, facts.env(), mod.hooks), {}, [], again)
-    elif not all([hooks.check(cfg, h, facts.env(), opts[h]) for h in mod.hooks]):
-        sys.exit(1)
+        failed = {f"{name} install": why for why in hooks.install(cfg, [mod]).values()}
+    else:
+        failed = {f"{name} uninstall": why for why in hooks.uninstall(cfg, [name]).values()}
+    report(failed, f"dotmod hook {name} {action}")

@@ -1,7 +1,6 @@
 description = "ghostty terminal"
 platforms = ["linux", "macos", "windows"]
 requires = ["ghostty"]
-root = "~/.config/ghostty"
 
 [os.windows]
-root = "%LOCALAPPDATA%/ghostty"
+exclude = [".config/ghostty/*"]

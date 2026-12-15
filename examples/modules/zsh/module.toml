@@ -1,3 +1,2 @@
 description = "zsh with plugins downloaded at install time"
 platforms = ["linux", "macos"]
-network = true

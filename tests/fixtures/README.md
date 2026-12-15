@@ -7,10 +7,10 @@
 | `plain` | symlinks, nested dirs, executable file, `README.md` never linked |
 | `hooked` | `_hook.py` never linked, plain `install()`/`uninstall()` round trip |
 | `templated` | `{{KEY}}` rendered copy, unknown placeholder kept as is (`vendored.js`) |
-| `ghostty` | step 6, not implemented yet: `module.toml`, `_<os>/` parts |
-| `ssh` | step 6, not implemented yet: inline `if/elif/else` blocks on `os` and a probed fact (`direct-connected`), mixed with a `{{KEY}}` placeholder |
+| `ghostty` | `module.toml` with `[os.windows] exclude`, `_<os>/` files over the common `.config/ghostty/config` |
+| `ssh` | `{{KEY}}` placeholder in `~/.ssh/config` |
 | `git` / `git_windows` | same files in two modules (enable one or the other): `[includeIf]` driven by `{{WORK_DIR}}`, case-insensitive variant. Both ship `~/.config/git/work` with `{{WORK_EMAIL}}` |
-| `zsh` | hook with helper `PARTS` run in order by `install()`, reversed by `uninstall()`. Hook output (`~/.zsh_paths`, `~/.zsh/plugins.zsh`) is not in the manifest |
+| `zsh` | hook with helper `PARTS` run in order by `install()`, reversed by `uninstall()`. Hook output (`~/.zsh_paths`, `~/.zsh/plugins.zsh`) is not in the state |
 | `fonts` | hook-only module (no linkable files) that writes under `~/.local/share` |
 | `scripts` | links into `.local/bin` shared with other modules (dirs created once, removed when empty) |
 

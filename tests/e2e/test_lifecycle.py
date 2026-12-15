@@ -47,7 +47,7 @@ def uninstall() -> None:
 
 
 def test_dotmod_killed_during_a_hook_leaves_state_that_the_next_apply_repairs(env):
-    env.module("m", {".f": "x"}, hook=KILLER.format(name="h"), toml="live = true\n")
+    env.module("m", {".f": "x"}, hook=KILLER.format(name="h"))
     env.use("m")
     r = env.dm("apply", "--yes")
     assert not r.ok
@@ -61,12 +61,12 @@ def test_dotmod_killed_during_a_hook_leaves_state_that_the_next_apply_repairs(en
 
 
 def test_killed_second_hook_leaves_the_first_recorded_and_only_the_second_pending(env):
-    env.module("a", hook=hook("a"), toml="live = true\n")
-    env.module("b", hook=KILLER.format(name="b"), toml="live = true\n")
+    env.module("a", hook=hook("a"))
+    env.module("b", hook=KILLER.format(name="b"))
     env.use("a", "b")
     env.dm("apply", "--yes")
     r = env.ok("plan")
-    assert r.has("hook", "b rerun") and not r.has("hook", "a")
+    assert r.plan() == [("hook", "b install")]
 
 
 def test_killed_during_remove_is_finished_by_running_remove_again(env):
@@ -92,7 +92,7 @@ def uninstall() -> None:
         if d.is_dir() and not any(d.iterdir()):
             d.rmdir()
 '''
-    env.module("m", {".f": "x"}, hook=src, toml="live = true\n")
+    env.module("m", {".f": "x"}, hook=src)
     env.use("m")
     env.apply()
     env.write(env.home / ".cache/kill-me", "")
@@ -130,7 +130,7 @@ def test_state_deleted_after_apply_is_recovered_by_the_next_apply(env):
     env.state.mkdir()
     env.apply()
     env.ok("remove")
-    assert set(env.tree().values()) <= {"dir"}  # dirs dotmod can no longer know it made stay
+    assert env.tree() == {}
 
 
 @pytest.mark.parametrize("damage", ["truncated", "empty", "not-json", "wrong-shape"])
@@ -181,7 +181,7 @@ def test_running_from_inside_a_symlink_to_the_repo_finds_the_repo(env):
 # apply/remove/hook take a lock (flock on the state dir's parent, a named mutex on windows): the second run waits
 def test_two_applies_at_once_leave_consistent_state(env):
     slow = hook("slow").replace("def install() -> None:", "def install() -> None:\n    __import__('time').sleep(2)")
-    env.module("m", {".f": "x"}, hook=slow, toml="live = true\n")
+    env.module("m", {".f": "x"}, hook=slow)
     env.use("m", "plain")
     cmd = [env.exe, "--profile", "t", "--repo", str(env.repo), "apply", "--yes"]
     procs = [subprocess.Popen(cmd, env=env.vars, cwd=env.repo, stdin=subprocess.DEVNULL,
@@ -206,23 +206,14 @@ def test_a_cron_like_environment_without_xdg_variables_or_a_locale(env):
     assert not (env.home / ".local/state/dotmod/state.json").exists()
 
 
-@pytest.mark.parametrize("live", [True, pytest.param(False, marks=pytest.mark.sandboxed)], ids=["live", "sandboxed"])
-def test_the_c_locale_does_not_break_unicode_names_or_hook_output(env, live):
-    env.module("m", {".config/m/ünï-✓": "x"},
-               hook=hook("h") + '\nprint("done ✓ ünï")\n', toml="live = true\n" if live else None)
+def test_the_c_locale_does_not_break_unicode_names_or_hook_output(env):
+    env.module("m", {".config/m/ünï-✓": "x"}, hook=hook("h") + '\nprint("done ✓ ünï")\n')
     env.use("m")
     r = env.apply(env={"LANG": "C", "LC_ALL": "C", "PYTHONIOENCODING": ""})
     no_crash(r)
     assert r.ok and (env.home / ".config/m/ünï-✓").is_symlink()
     env.ok("remove", env={"LANG": "C", "LC_ALL": "C"})
     assert env.tree() == {}
-
-
-def test_a_missing_tmpdir_does_not_stop_sandboxed_hooks(env, bwrap):
-    env.module("m", hook=hook("h"))
-    env.use("m")
-    env.apply(env={"TMPDIR": "/nonexistent/tmp"})
-    assert marker(env).exists()
 
 
 def test_a_minimal_path_is_enough_for_plain_files(env):

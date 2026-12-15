@@ -141,8 +141,10 @@ def test_remove_works_after_the_module_left_the_repo(env):
     env.apply()
     shutil.rmtree(env.repo / "modules/hooked")
     env.toml('[profiles.t2]\nmodules = ["plain"]')
-    env.ok("remove", profile="t2")
-    assert env.tree() == {}
+    r = env.ok("remove", profile="t2")
+    # the hook's source is gone, so its uninstall() can't run: dotmod says so and keeps its output
+    assert "hooked: hook is gone from the repo" in r.out
+    assert set(env.tree()) == {".cache", ".cache/hooked", ".cache/hooked/marker"}
 
 
 def test_replaced_link_is_the_users_file_and_survives_remove(env):

@@ -2,9 +2,6 @@
 file = "secrets.env.age"
 recipients = "recipients.txt"
 
-[facts.direct-connected]
-run = "ping -c1 -W1 homelab.lan"
-
 [profiles.default]
 modules = ["plain", "hooked", "templated", "zsh", "fonts", "scripts", "git"]
 

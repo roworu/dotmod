@@ -26,7 +26,7 @@ DEST = FONTS / "JetBrainsMono"
 
 
 def install() -> None:
-    # Download the zip into memory. It needs `network = true` in module.toml.
+    # Download the zip into memory.
     with urllib.request.urlopen(URL, timeout=60) as resp:
         data = resp.read()
 

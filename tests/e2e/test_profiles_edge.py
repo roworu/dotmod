@@ -1,12 +1,10 @@
-"""Profiles, facts and probes the way several machines use them: odd hostnames, deep extends, switching, bad files."""
+"""Profiles the way several machines use them: odd hostnames, deep extends, switching, bad files."""
 
 import shutil
 import subprocess
 
 import pytest
 
-from conftest import hook
-from test_hooks import marker
 
 
 def no_crash(r) -> None:
@@ -92,61 +90,7 @@ def test_switching_back_and_forth_converges(env):
     assert env.tree() == {}
 
 
-# ---- probes ------------------------------------------------------------------------------------------
-
-def fact_module(env, probe: str) -> None:
-    env.toml(f"[facts.thing]\nrun = '{probe}'")
-    env.module("m", {".config/m/conf": '{{if thing}}\nyes\n{{else}}\nno\n{{end}}\n'})
-    env.use("m")
-
-
-def test_a_noisy_probe_does_not_leak_into_the_output_or_the_file(env):
-    fact_module(env, "echo noise-on-stdout; echo noise-on-stderr >&2; exit 0")
-    r = env.apply()
-    assert "noise-on-stdout" not in (env.home / ".config/m/conf").read_text()
-    assert (env.home / ".config/m/conf").read_text() == "yes\n"
-    assert r.ok
-
-
-def test_a_probe_sees_the_users_home(env):
-    fact_module(env, 'test -e "$HOME/flag"')
-    env.apply()
-    assert (env.home / ".config/m/conf").read_text() == "no\n"
-    env.write(env.home / "flag", "")
-    env.apply()
-    assert (env.home / ".config/m/conf").read_text() == "yes\n"
-
-
-def test_a_probe_that_depends_on_a_hook_converges_in_a_second_apply(env):
-    env.toml("[facts.thing]\nrun = 'test -e \"$HOME/.cache/h/marker\"'")
-    env.module("m", {".config/m/conf": '{{if thing}}\nyes\n{{else}}\nno\n{{end}}\n'}, hook=hook("h"), toml="live = true\n")
-    env.use("m")
-    env.apply()
-    assert marker(env).exists() and (env.home / ".config/m/conf").read_text() == "no\n"
-    assert env.ok("plan").plan()  # the fact flipped now, so there is something to do
-    env.apply()
-    assert (env.home / ".config/m/conf").read_text() == "yes\n"
-    assert not env.ok("plan").plan()
-
-
-def test_a_probe_failing_on_one_run_and_passing_on_the_next_flips_the_file_back_and_forth(env):
-    fact_module(env, 'test -e "$HOME/flag"')
-    for present, want in ((True, "yes\n"), (False, "no\n"), (True, "yes\n")):
-        flag = env.home / "flag"
-        flag.write_text("") if present else flag.unlink(missing_ok=True)
-        env.apply()
-        assert (env.home / ".config/m/conf").read_text() == want
-
-
 # ---- bad input ---------------------------------------------------------------------------------------
-
-def test_a_garbage_facts_file_is_a_clean_error_naming_it(env):
-    env.use("plain")
-    env.write(env.state / "dotmod/facts.toml", "this is = = not toml [[[")
-    r = env.dm("plan")
-    no_crash(r)
-    assert not r.ok and "facts" in r.out
-
 
 def test_invalid_dotmod_toml_is_a_clean_error_naming_it(env):
     env.write(env.repo / "dotmod.toml", "[profiles.default\nmodules = [")
@@ -165,13 +109,3 @@ def test_a_profile_with_only_extends_is_fine(env):
     env.toml('[profiles.copy]\nextends = "default"')
     env.apply(profile="copy")
     assert linked(env, "plain", ".config/plain/config")
-
-
-@pytest.mark.parametrize("value,expect", [("1", "1"), ("true", "true"), ('"text with spaces"', "text with spaces")])
-def test_profile_facts_of_other_toml_types_reach_hooks_as_text(env, value, expect):
-    src = hook("f").replace('"on\\n"', '(__import__("os").environ.get("DOTMOD_THING") or "unset")')
-    env.module("m", hook=src, toml="live = true\n")
-    env.use("m", extra=f"facts = {{ thing = {value} }}\n")
-    r = env.dm("apply", "--yes")
-    no_crash(r)
-    assert r.ok and marker(env, "f").read_text().lower() == expect

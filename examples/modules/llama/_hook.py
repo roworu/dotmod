@@ -12,8 +12,9 @@ REPO = "ggml-org/llama.cpp"
 TAG = None  # None builds the latest release. Set a tag like "b13023" to pin one.
 DEST = Path.home() / ".local" / "share" / "llama.cpp"
 
-# DOTMOD_GPU is the `gpu` fact. Metal is on by default on macos, so "none" is enough there.
-GPU = os.environ.get("DOTMOD_GPU", "none")
+# The gpu of each machine, by profile name (DOTMOD_PROFILE). Metal is on by default on macos, so
+# "none" is enough there.
+GPU = {"workstation": "cuda"}.get(os.environ.get("DOTMOD_PROFILE", ""), "none")
 GPU_FLAGS = {"none": [], "cuda": ["-DGGML_CUDA=ON"], "vulkan": ["-DGGML_VULKAN=ON"]}
 BINARIES = ["llama-server", "llama-cli"]
 
@@ -29,7 +30,7 @@ def latest_tag() -> str:
 
 def install() -> None:
     if GPU not in GPU_FLAGS:
-        raise SystemExit(f"unknown gpu fact {GPU!r}, use one of {', '.join(GPU_FLAGS)}")
+        raise SystemExit(f"unknown gpu {GPU!r}, use one of {', '.join(GPU_FLAGS)}")
     tag = TAG or latest_tag()
     with urllib.request.urlopen(f"https://github.com/{REPO}/archive/refs/tags/{tag}.tar.gz", timeout=60) as resp:
         data = resp.read()
@@ -42,7 +43,7 @@ def install() -> None:
         run(["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=OFF",
              "-DLLAMA_OPENSSL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", *GPU_FLAGS[GPU]])
         run(["cmake", "--build", build, "-j", os.cpu_count() or 1, "--target", *BINARIES])
-        DEST.mkdir(parents=True)
+        DEST.mkdir(parents=True, exist_ok=True)
         for name in BINARIES:
             shutil.copy(build / "bin" / name, DEST / name)
 

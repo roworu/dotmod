@@ -3,9 +3,8 @@ import subprocess
 import pytest
 
 from conftest import write
-from dotmod import hooks, keys, scaffold, secrets
+from dotmod import keys, scaffold, secrets
 from dotmod.config import DotmodError, load
-from dotmod.facts import Facts
 
 
 def test_init_scaffolds_a_repo_and_wires_git(tmp_path, monkeypatch, capsys):
@@ -37,8 +36,7 @@ def test_new(cfg):
     assert (cfg.modules_dir / "plain/module.toml").read_text() == 'description = "plain"\n'
     assert not (cfg.modules_dir / "plain/_hook.py").exists()
     script = cfg.modules_dir / "hooked/_hook.py"
-    hooks.validate("hooked", script)
-    assert hooks.lint(script) == []
+    assert "def install() -> None:" in script.read_text()
     with pytest.raises(DotmodError, match="'plain' already exists"):
         scaffold.new(cfg, "plain", False)
 
@@ -50,33 +48,22 @@ def doctored(cfg, monkeypatch, tmp_path):
     return cfg
 
 
-def test_doctor_reports_age_tools_and_hooks(doctored, monkeypatch, capsys):
+def test_doctor_reports_age_python_and_tools(doctored, monkeypatch, capsys):
     cfg = doctored
     cfg.classic = True
-    write(cfg.modules_dir / "a/module.toml", 'requires = ["sh", "surely-missing-tool"]\nlive = true\n')
-    write(cfg.modules_dir / "a/_hook.py", "def install(): pass\ndef uninstall(): pass\n")
-    write(cfg.modules_dir / "b/_hook.py", "def install(): pass\ndef uninstall(): pass\n")
+    write(cfg.modules_dir / "a/module.toml", 'requires = ["sh", "surely-missing-tool"]\n')
+    write(cfg.modules_dir / "a/_hook.py", "def install(): pass\n")
+    write(cfg.modules_dir / "b/module.toml", 'platforms = ["plan9"]\n')
     cfg.modules = ["a", "b"]
-    checked = []
-    monkeypatch.setattr(hooks, "sandbox_ok", lambda: False)
-    monkeypatch.setattr(hooks, "sandbox_problem", lambda: "no bwrap")
-    monkeypatch.setattr(hooks, "check", lambda c, f, e, o: checked.append(f) or True)
-    scaffold.doctor(cfg, Facts(cfg, []))
+    scaffold.doctor(cfg)
     out = capsys.readouterr().out
-    assert "(v1.3.1)" in out and "classic" in out and "bwrap sandbox unavailable (no bwrap)" in out
-    assert "module a requires surely-missing-tool" in out and "requires sh" not in out
-    assert "hook a is live" in out and checked == []
-    monkeypatch.setattr(hooks, "sandbox_ok", lambda: True)
-    cfg.classic = False
-    scaffold.doctor(cfg, Facts(cfg, []))
-    assert checked == ["b"] and "classic" not in capsys.readouterr().out
-    monkeypatch.setattr(hooks, "check", lambda c, f, e, o: False)
-    with pytest.raises(DotmodError, match="round-trip check failed"):
-        scaffold.doctor(cfg, Facts(cfg, []))
+    assert "✓ age v1.3.1" in out and "classic" in out and "profile default: 1 module" in out
+    assert "b skipped: only for plan9" in out and "python for hooks" in out
+    assert "! a requires surely-missing-tool, not found" in out and "requires sh" not in out
 
 
 def test_doctor_without_age(cfg, monkeypatch, tmp_path):
     monkeypatch.setenv("DOTMOD_AGE", str(tmp_path / "missing"))
     with pytest.raises(DotmodError, match="^DOTMOD_AGE=.* is not a file$"):
-        scaffold.doctor(cfg, Facts(cfg, []))
+        scaffold.doctor(cfg)
     secrets.age_bin.cache_clear()

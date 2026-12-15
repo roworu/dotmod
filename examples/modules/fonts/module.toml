@@ -1,3 +1,2 @@
 description = "JetBrains Mono, downloaded from the release page"
 platforms = ["linux", "macos"]
-network = true

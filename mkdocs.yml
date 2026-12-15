@@ -1,5 +1,5 @@
 site_name: dotmod
-site_description: Dotfiles manager with modules, profiles, reversible hooks and age secrets
+site_description: Dotfiles manager with modules, profiles, hooks and age secrets
 site_url: https://roworu.github.io/dotmod/
 repo_url: https://github.com/roworu/dotmod
 repo_name: roworu/dotmod
@@ -32,15 +32,7 @@ nav:
   - Start:
       - Install: install.md
       - Quick start: quick-start.md
-  - Examples:
-      - examples/index.md
-      - "1. Link your first files": examples/link.md
-      - "2. One git config for every os": examples/git.md
-      - "3. Encrypt part or all of a file": examples/ssh.md
-      - "4. Download a font (first hook)": examples/fonts.md
-      - "5. Build llama.cpp for your gpu (facts)": examples/llama.md
-      - "6. Plugins and a dynamic PATH (bigger hook)": examples/zsh.md
-      - "7. Machines and profiles": examples/profiles.md
+  - Examples: examples.md
   - Reference:
       - Commands: commands.md
       - Repo layout and modules: modules.md

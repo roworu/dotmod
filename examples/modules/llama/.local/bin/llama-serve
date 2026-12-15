@@ -1,3 +1,4 @@
 #!/bin/sh
-# Serve a model on the cpu. Usage: llama-serve model.gguf
-exec "$HOME/.local/share/llama.cpp/llama-server" -m "$1" --port 8080
+# Serve a model, with every layer on the gpu if the build has one (a cpu build ignores -ngl).
+# Usage: llama-serve model.gguf
+exec "$HOME/.local/share/llama.cpp/llama-server" -m "$1" --port 8080 -ngl 99

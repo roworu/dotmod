@@ -6,7 +6,7 @@ import sys
 from conftest import counting_hook
 
 COMMANDS = ["init", "new", "enable", "disable", "plan", "apply", "status", "doctor", "remove",
-            "keys", "secrets", "hook", "facts"]
+            "keys", "secrets", "hook"]
 
 
 def test_help_lists_every_command(env):
@@ -61,7 +61,7 @@ def test_apply_without_force_has_nothing_to_do_after_apply(env):
     env.module("m", {".f": "x"}, hook=counting_hook())
     env.use("m")
     env.apply()
-    assert ">>> Nothing to do" in env.apply().out
+    assert "✓ nothing to do" in env.apply().out
 
 
 def test_force_relinks_files_and_reruns_hooks(env):
@@ -69,10 +69,10 @@ def test_force_relinks_files_and_reruns_hooks(env):
     env.use("m")
     env.apply()
     r = env.apply("--force")
-    assert "1 unchanged file (--force)" in r.out and r.has("hook", "m rerun")
-    assert re.search(r"^undo\s+m$", r.out, re.M) and re.search(r"^install\s+m$", r.out, re.M)
+    assert "1 unchanged file redone (--force)" in r.out and r.has("hook", "m install")
+    assert re.search(r"^✓ m install", r.out, re.M) and "uninstall" not in r.out
     assert env.is_link_to_repo(".f", "m")
-    assert (env.home / ".cache/count/calls").read_text() == "install\n"
+    assert (env.home / ".cache/count/calls").read_text() == "install\ninstall\n"
 
 
 def test_force_rerenders_secret_files(env):
@@ -82,7 +82,7 @@ def test_force_rerenders_secret_files(env):
     app = env.home / ".config/templated/app.toml"
     before = app.stat().st_mtime_ns
     r = env.apply("--force", passphrase=True)
-    assert "unchanged files (--force)" in r.out and app.stat().st_mtime_ns > before
+    assert "unchanged files redone (--force)" in r.out and app.stat().st_mtime_ns > before
 
 
 def test_force_still_refuses_to_overwrite_foreign_files(env):
@@ -91,3 +91,12 @@ def test_force_still_refuses_to_overwrite_foreign_files(env):
     env.write(env.home / ".f", "mine")
     env.fail("apply", "--yes", "--force")
     assert (env.home / ".f").read_text() == "mine"
+
+
+def test_adopt_takes_over_foreign_files(env):
+    env.module("m", {".f": "repo"})
+    env.use("m")
+    env.write(env.home / ".f", "mine")
+    r = env.apply("--adopt")
+    assert "moved into the repo" in r.out and env.is_link_to_repo(".f", "m")
+    assert (env.repo / "modules/m/.f").read_text() == "mine"

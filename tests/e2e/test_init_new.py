@@ -65,8 +65,10 @@ def test_new_refuses_an_existing_module(env):
     assert (env.repo / "modules/plain/.config/plain/config").is_file()
 
 
-def test_new_hook_writes_a_template_that_passes_the_round_trip_check(env):
+def test_new_hook_writes_a_template_that_installs_and_uninstalls(env):
     env.ok("new", "foo", "--hook")
     text = (env.repo / "modules/foo/_hook.py").read_text()
     assert "def install()" in text and "def uninstall()" in text
-    env.ok("hook", "foo", "check")
+    env.ok("hook", "foo", "install")
+    env.ok("hook", "foo", "uninstall")
+    assert not (env.home / ".config/foo/marker").exists()

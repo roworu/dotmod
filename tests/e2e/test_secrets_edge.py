@@ -95,15 +95,6 @@ def test_a_crlf_secrets_file_gives_values_without_carriage_returns(env):
     assert deployed(env) == "t=s3cret\n"
 
 
-def test_condition_blocks_in_a_crlf_file_render_and_keep_crlf(env):
-    text = '{{if os == "linux"}}\r\nlinux\r\n{{else}}\r\nother\r\n{{end}}\r\nalways\r\n'
-    env.module("m", {".config/app/conf": text})
-    env.use("m")
-    r = env.apply()
-    assert r.ok, r.out
-    assert (env.home / ".config/app/conf").read_bytes() == b"linux\r\nalways\r\n"
-
-
 def test_a_placeholder_in_a_crlf_file_keeps_the_line_endings(env):
     one(env, "a={{TOKEN}}\r\nb=1\r\n")
     env.apply(passphrase=True)

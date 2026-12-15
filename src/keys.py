@@ -8,8 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from dotmod import secrets
-from dotmod.config import Config
+from dotmod import secrets, ui
+from dotmod.config import Config, DotmodError
 
 PQ_RE = re.compile(r"age1pq1[0-9a-z]+")
 CLASSIC_RE = re.compile(r"age1[0-9a-z]{58}|age1[a-z0-9]+1[0-9a-z]+|ssh-(ed25519|rsa) \S+( .*)?")
@@ -25,7 +25,7 @@ def _recipients(cfg: Config) -> list[str]:
 def _passphrase_encrypt(src: Path, dst: Path, passphrase: str) -> None:
     """`age -p` only prompts on a tty, so drive it through a pty."""
     if sys.platform == "win32":
-        sys.exit("!!! keys init is not supported on windows yet")
+        raise DotmodError("keys init is not supported on windows yet")
     import pty
     pid, fd = pty.fork()
     if pid == 0:
@@ -44,15 +44,15 @@ def _passphrase_encrypt(src: Path, dst: Path, passphrase: str) -> None:
             buf, answered = "", answered + 1
     _, status = os.waitpid(pid, 0)
     if status:
-        sys.exit("!!! age failed to encrypt the identity")
+        raise DotmodError("age failed to encrypt the identity")
 
 
 def init(cfg: Config) -> None:
     """Generate a pq identity (passphrase-protected, outside the repo) and add its recipient."""
     if cfg.identity.exists():
-        sys.exit(f"!!! {cfg.identity} already exists - not overwriting")
+        raise DotmodError(f"{cfg.identity} already exists - not overwriting")
     if cfg.classic:
-        sys.exit("!!! keys init makes a post-quantum identity, which a classic repo refuses")
+        raise DotmodError("keys init makes a post-quantum identity, which a classic repo refuses")
     keygen = secrets.keygen_bin()
     passphrase = rand.token_urlsafe(18)
     with tempfile.TemporaryDirectory() as tmp:
@@ -78,12 +78,12 @@ def add_recipient(cfg: Config, key: str) -> None:
     """Append a recipient to recipients.txt unless present; pq and classic never mix."""
     pq = bool(PQ_RE.fullmatch(key))
     if not pq and not CLASSIC_RE.fullmatch(key):
-        sys.exit(f"!!! {key[:40]!r} is not an age recipient")
+        raise DotmodError(f"{key[:40]!r} is not an age recipient")
     if not pq and not cfg.classic:
-        sys.exit("!!! classic recipient refused: this repo is post-quantum "
+        raise DotmodError("classic recipient refused: this repo is post-quantum "
                  "(set `classic = true` under [secrets] to use ssh/plugin keys)")
     if pq and cfg.classic:
-        sys.exit("!!! post-quantum recipient refused: age can't mix it with classic ones")
+        raise DotmodError("post-quantum recipient refused: age can't mix it with classic ones")
     current = _recipients(cfg)
     if key not in current:
         cfg.recipients.write_text("".join(f"{r}\n" for r in [*current, key]), encoding="utf-8")
@@ -93,7 +93,7 @@ def rekey(cfg: Config) -> None:
     """Re-encrypt every .age file in the repo to the current recipients."""
     secrets.age_bin()
     if not _recipients(cfg):
-        sys.exit("!!! no recipients in recipients.txt")
+        raise DotmodError("no recipients in recipients.txt")
     files = sorted(p for p in cfg.root.rglob("*.age") if ".git" not in p.relative_to(cfg.root).parts)
     if not files:
         return
@@ -103,4 +103,4 @@ def rekey(cfg: Config) -> None:
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_bytes(secrets.encrypt_bytes(cfg, data))
         tmp.replace(path)
-        print(f"rekeyed {path.relative_to(cfg.root)}")
+        ui.ok(f"rekeyed {path.relative_to(cfg.root)}")

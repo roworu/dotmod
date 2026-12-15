@@ -1,16 +1,18 @@
 """e2e harness: drives the installed `dotmod` CLI as a black box against a throwaway $HOME.
 
 The tests encode docs/commands.md, docs/modules.md and docs/hooks.md. Where the docs leave the exact wording open, they assume:
-- exit code 0 = success (warnings included), non-zero = refused or failed; failures name the path/module/fact
-- `plan` prints one action per line, indented under `files (N)`/`hooks (N)`/`conflicts (N)` headers: `+link <path>`, `~render <path>`, `-remove <path>` (paths under
-  $HOME as `~/...`), `hook <module> install|uninstall|rerun`; a clean state prints none of those;
-  `plan` never changes anything; `apply --force` counts unchanged files on one `=redo` line
-- hook problems come last as `<module> install|undo: <reason>` lines
+- exit code 0 = success (warnings included), non-zero = refused or failed; failures print `error: <reason>`
+  naming the path/module
+- `plan` prints a `Files` section (module names, then `+ <path>`, `~ <path>`, `- <path>` rows; paths under $HOME
+  as `~/...`), a `Hooks` section (`▸ <module>  install`, `- <module>  uninstall`) and a `Conflicts` section
+  (`! <path>  <module>`); Result.plan() maps them to `+link`, `~render`, `-remove`, `hook`, `!conflict`;
+  a clean state prints none of those; `plan` never changes anything; `apply --force` counts unchanged files on
+  one `unchanged files redone` line
+- hook failures come last as `<module> install|uninstall: <reason>` lines
 - `apply` asks `[Y/n]` (Enter applies) unless `--yes`; with no tty / EOF it aborts without changes
 - `keys init` prints the generated passphrase once as `passphrase: <value>`
 - the passphrase is asked by age on the tty ("passphrase" in the prompt)
 - `status` exits non-zero when it reports drift (edited copy, missing/broken link, ...)
-- hook facts env vars: DOTMOD_<FACT NAME UPPERCASED, "-" -> "_">
 """
 
 import os
@@ -39,12 +41,18 @@ class Result:
         return self.code == 0
 
     def plan(self) -> list[tuple[str, str]]:
-        """(action, rest of line) for every plan action line."""
-        rows = []
+        """(action, rest of line, spaces collapsed) for every plan row, named after its section and mark."""
+        rows, section = [], ""
+        names = {("Files", "+"): "+link", ("Files", "~"): "~render", ("Files", "-"): "-remove",
+                 ("Hooks", "▸"): "hook", ("Hooks", "-"): "hook", ("Conflicts", "!"): "!conflict"}
         for line in self.out.splitlines():
-            m = re.match(r"\s*([+~-]\w+|hook)\s+(.*\S)", line)
-            if m:
-                rows.append((m.group(1), m.group(2)))
+            if re.match(r"(Files|Hooks|Conflicts)\b", line):
+                section = line.split()[0]
+            elif not line.startswith(" "):
+                section = ""
+            elif m := re.match(r"\s+(\S)\s+(.*\S)", line):
+                if (name := names.get((section, m.group(1)))):
+                    rows.append((name, " ".join(m.group(2).split())))
         return rows
 
     def has(self, action: str, needle: str) -> bool:
@@ -108,7 +116,7 @@ class Env:
             child.sendline(rules[i][1])
         child.close()
         code = child.exitstatus if child.exitstatus is not None else 128 + (child.signalstatus or 0)
-        return Result(code, out.replace("\r\n", "\n"))
+        return Result(code, re.sub(r"\x1b\[[0-9;]*m", "", out.replace("\r\n", "\n")))
 
     def apply(self, *args: str, **kw) -> Result:
         return self.dm("apply", "--yes", *args, **kw)
@@ -258,26 +266,9 @@ def keyring(tmp_path_factory) -> Keyring:
                    (env.repo / "recipients.txt").read_text(), m.group(1))
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line("markers", "sandboxed: needs a working bwrap (skipped where it can't run)")
-
-
 @pytest.fixture
 def env(tmp_path, request) -> Env:
-    if request.node.get_closest_marker("sandboxed"):
-        request.getfixturevalue("bwrap")
     return Env(tmp_path, lambda: request.getfixturevalue("keyring"))
-
-
-@pytest.fixture
-def bwrap() -> None:
-    """Sandbox tests: skip where bwrap can't run, unless the container demands it."""
-    ok = shutil.which("bwrap") and subprocess.run(
-        ["bwrap", "--unshare-user", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0
-    if not ok:
-        if os.environ.get("DOTMOD_E2E_REQUIRE_BWRAP"):
-            pytest.fail("bwrap unusable in the container (check podman security options)")
-        pytest.skip("bwrap unusable here")
 
 
 HOOK_TMPL = '''\
@@ -327,37 +318,3 @@ def uninstall() -> None:
 def counting_hook(name: str = "count") -> str:
     """A hook whose ~/.cache/<name>/calls gets one line per install(), so re-runs are countable."""
     return COUNTING_HOOK.format(name=name)
-
-
-def shim(env, name: str, script: str) -> None:
-    """Put an executable on PATH; under $HOME because sandboxed hooks get a fresh /tmp."""
-    d = env.home / ".shims"
-    env.write(d / name, script).chmod(0o755)
-    env.vars["PATH"] = f"{d}:{env.vars['PATH']}"
-
-
-def ld_hook(call: str) -> str:
-    """A hook whose install() and uninstall() both run `call` (python code, may use `subprocess`)."""
-    return f'''\
-import subprocess
-from pathlib import Path
-
-OUT = Path.home() / ".cache" / "ld" / "out"
-
-
-def install() -> None:
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(str({call}))
-
-
-def uninstall() -> None:
-    {call}
-    OUT.unlink(missing_ok=True)
-    for d in (OUT.parent, OUT.parent.parent):
-        if d.is_dir() and not any(d.iterdir()):
-            d.rmdir()
-'''
-
-
-SANDBOX_MODES = [pytest.param("", id="sandboxed", marks=pytest.mark.sandboxed),
-                 pytest.param("live = true\n", id="live")]

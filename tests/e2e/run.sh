@@ -3,6 +3,6 @@
 set -e
 cd "$(dirname "$0")/../.."
 podman build -q -f tests/e2e/Containerfile -t dotmod-e2e .
-# bwrap inside the container needs nested user namespaces, hence the relaxed seccomp/apparmor
+# the hostname tests change the hostname in a new user namespace (`unshare -u -r`), hence the relaxed options
 exec podman run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
     --cap-add SYS_ADMIN dotmod-e2e "$@"

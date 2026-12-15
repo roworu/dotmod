@@ -1,58 +1,11 @@
-"""Security-flavored cases: what a hook can reach, what leaks into its environment, and file modes of secrets."""
+"""Security-flavored cases: what leaks into a hook's environment, and file modes of secrets."""
 
-import shutil
 import stat
-import uuid
-from pathlib import Path
-
-import pytest
-
-from conftest import SANDBOX_MODES
-from test_hooks import run_probe
-
-
-# ---- what a sandboxed hook can reach --------------------------------------------------------------
-
-def test_a_symlink_in_home_does_not_give_a_hook_the_hidden_ssh_dir(env, bwrap):
-    env.write(env.home / ".ssh/id", "private-key")
-    (env.home / "innocent").symlink_to(env.home / ".ssh/id")
-    out = run_probe(env, '(Path.home() / "innocent").read_text()')
-    assert out != "private-key" and "private-key" not in out
-
-
-def test_a_hook_cannot_list_the_hidden_dirs_either(env, bwrap):
-    env.write(env.home / ".ssh/id", "k")
-    env.write(env.home / ".gnupg/k", "k")
-    out = run_probe(env, '[p.name for p in Path.home().iterdir() if p.name in (".ssh", ".gnupg")] + '
-                         '[p.name for d in (".ssh", ".gnupg") if (Path.home() / d).is_dir() for p in (Path.home() / d).iterdir()]')
-    assert "id" not in out and "'k'" not in out
-
-
-def test_a_hook_cannot_reach_dotmods_state_or_identity_by_any_path(env, bwrap):
-    env.with_keys()
-    env.dm("keys", "show")
-    own = 'Path.home() / ".local/share/dotmod"'
-    probe = (f'[(Path.home() / ".local/share/dotmod/identity.age").exists(), '
-             f'(Path("/proc/self/root") / str(Path.home()).lstrip("/") / ".local/share/dotmod/identity.age").exists(), '
-             f'list(({own}).iterdir()) if ({own}).is_dir() else []]')
-    assert run_probe(env, probe) == "[False, False, []]"
-
-
-def test_a_hook_cannot_write_through_a_symlink_in_home_to_outside(env, bwrap):
-    outside = Path("/var/tmp") / f"dotmod-e2e-{uuid.uuid4().hex}"
-    outside.mkdir()
-    try:
-        (env.home / "out").symlink_to(outside)
-        run_probe(env, '(Path.home() / "out" / "pwn").write_text("x") or "wrote"')
-        assert not list(outside.iterdir())
-    finally:
-        shutil.rmtree(outside, ignore_errors=True)
 
 
 # ---- what a hook's environment holds ----------------------------------------------------------------
 
-@pytest.mark.parametrize("toml", SANDBOX_MODES)
-def test_decrypted_secrets_and_the_passphrase_never_reach_a_hooks_environment(env, toml):
+def test_decrypted_secrets_and_the_passphrase_never_reach_a_hooks_environment(env):
     env.with_keys({"TOKEN": "s3cret-value-123"})
     src = '''\
 import os
@@ -72,7 +25,7 @@ def uninstall() -> None:
         if d.is_dir() and not any(d.iterdir()):
             d.rmdir()
 '''
-    env.module("m", {".config/app/conf": "t={{TOKEN}}\n"}, hook=src, toml=toml)
+    env.module("m", {".config/app/conf": "t={{TOKEN}}\n"}, hook=src)
     env.use("m")
     env.apply(passphrase=True)
     dump = (env.home / ".cache/envdump/env").read_text()

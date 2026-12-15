@@ -38,14 +38,10 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(secrets, "_identity", None)
     secrets.age_bin.cache_clear()
-    hooks._probe.cache_clear()
-    hooks._python.cache_clear()
-    hooks.UNTRACED.clear()
+    hooks.python.cache_clear()
     yield h
     secrets.age_bin.cache_clear()
-    hooks._probe.cache_clear()
-    hooks._python.cache_clear()
-    hooks.UNTRACED.clear()
+    hooks.python.cache_clear()
 
 
 @pytest.fixture

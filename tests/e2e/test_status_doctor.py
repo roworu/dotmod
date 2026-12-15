@@ -1,4 +1,3 @@
-from conftest import hook
 
 
 def test_status_is_clean_after_apply(env):
@@ -42,19 +41,11 @@ def test_status_changes_nothing(env):
     assert env.tree() == before
 
 
-def test_doctor_is_green_for_a_healthy_repo(env, bwrap):
+def test_doctor_is_green_for_a_healthy_repo(env):
     env.use("plain", "hooked", "zsh", "fonts")
     env.apply()
     r = env.ok("doctor")
-    assert "age" in r.out
-
-
-def test_doctor_runs_the_hook_round_trip_check(env, bwrap):
-    leaky = hook("h").replace('    (DIR / "marker").unlink(missing_ok=True)\n', "")
-    env.module("leaky", hook=leaky)
-    env.use("leaky")
-    r = env.fail("doctor")
-    assert "leaky" in r.out and "leftover" in r.out
+    assert "✓ age" in r.out and "✓ profile t: 4 modules" in r.out and "python for hooks" in r.out
 
 
 def test_doctor_warns_about_missing_required_tools(env):

@@ -12,7 +12,6 @@ from dotmod.config import Config, DotmodError, edit_profile_modules, find_root, 
 def test_config_paths(cfg):
     assert cfg.modules_dir == cfg.root / "modules"
     assert cfg.state_file == cfg.state_dir / "state.json"
-    assert cfg.hooks_file == cfg.state_dir / "managed_hooks"
 
 
 def test_find_root_walks_up(repo):
@@ -22,7 +21,7 @@ def test_find_root_walks_up(repo):
 
 
 def test_find_root_exits_without_a_config(tmp_path):
-    with pytest.raises(SystemExit, match="no dotmod.toml"):
+    with pytest.raises(DotmodError, match="no dotmod.toml"):
         find_root(tmp_path / "home")
 
 
@@ -46,13 +45,13 @@ def test_chain_merges_bases_first_and_rejects_cycles():
     profiles = {"a": {"modules": ["x"]}, "b": {"extends": "a", "modules": ["y", "x"]}}
     assert config._chain(profiles, "b") == [profiles["a"], profiles["b"]]
     assert config._modules(config._chain(profiles, "b")) == ["x", "y"]
-    with pytest.raises(SystemExit, match="unknown or circular"):
+    with pytest.raises(DotmodError, match="unknown or circular"):
         config._chain({"a": {"extends": "a"}}, "a")
-    with pytest.raises(SystemExit, match="'nope'"):
+    with pytest.raises(DotmodError, match="'nope'"):
         config._chain(profiles, "nope")
 
 
-def test_load_reads_profiles_facts_probes_and_secrets(repo, home):
+def test_load_reads_profiles_and_secrets(repo, home):
     (repo / "dotmod.toml").write_text('''\
 [secrets]
 file = "s.env.age"
@@ -60,26 +59,16 @@ recipients = "r.txt"
 identity = "~/id.age"
 classic = true
 
-[facts.wired]
-run = "true"
-
-[facts.other]
-note = "no run key"
-
 [profiles.default]
 modules = ["a"]
-facts = { gpu = "amd", x = 1 }
 
 [profiles.laptop]
 extends = "default"
 modules = ["b"]
-facts = { gpu = "intel" }
 ''')
     cfg = load(repo, "laptop")
     assert cfg.root == repo.resolve() and cfg.profile == "laptop"
     assert cfg.modules == ["a", "b"]
-    assert cfg.profile_facts == {"gpu": "intel", "x": 1}
-    assert cfg.probes == {"wired": "true"}
     assert cfg.secrets_file == repo.resolve() / "s.env.age"
     assert cfg.recipients == repo.resolve() / "r.txt"
     assert cfg.identity == home / "id.age"

@@ -4,9 +4,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from dotmod import hooks, keys, secrets
+from dotmod import hooks, keys, secrets, ui
 from dotmod.config import CONFIG_NAME, Config, DotmodError, load
-from dotmod.facts import Facts
 from dotmod.module import resolve
 
 DOTMOD_TOML = """\
@@ -19,7 +18,8 @@ modules = ["example"]
 """
 
 HOOK_TEMPLATE = '''\
-"""Hook for the {name} module: uninstall() must undo exactly what install() does."""
+"""Hook for the {name} module: dotmod reruns install() when this file changes, so keep both
+functions safe to run again. uninstall() is optional."""
 
 from pathlib import Path
 
@@ -33,9 +33,6 @@ def install() -> None:
 
 def uninstall() -> None:
     MARKER.unlink(missing_ok=True)
-    for d in (MARKER.parent, MARKER.parent.parent):
-        if d.is_dir() and not any(d.iterdir()):
-            d.rmdir()
 '''
 
 
@@ -57,7 +54,7 @@ def init(path: Path) -> None:
             f.write("*.age diff=age\n")
         subprocess.run(["git", "-C", str(root), "config", "--local", "diff.age.textconv",
                         "dotmod secrets cat"], check=True)
-    print(f"initialized {root}")
+    ui.ok(f"initialized {root}")
 
 
 def new(cfg: Config, name: str, hook: bool) -> None:
@@ -71,28 +68,20 @@ def new(cfg: Config, name: str, hook: bool) -> None:
         (mod / "_hook.py").write_text(HOOK_TEMPLATE.format(name=name), encoding="utf-8")
 
 
-def doctor(cfg: Config, facts: Facts) -> None:
-    """Report the age binary and missing required tools; exit 1 on errors."""
-    try:
-        age = secrets.age_bin()
-    except SystemExit as exc:
-        raise DotmodError(str(exc).removeprefix("!!! ")) from None
-    print(f"age: {age} ({subprocess.run([age, '--version'], capture_output=True, text=True).stdout.strip()})")
+def doctor(cfg: Config) -> None:
+    """Report the age binary, python for hooks and missing required tools; exit 1 on errors."""
+    age = secrets.age_bin()
+    ver = subprocess.run([age, "--version"], capture_output=True, text=True).stdout.strip()
+    ui.ok(f"age {ver}  {ui.paint(age, 'dim')}")
     if cfg.classic:
-        print("warning: repo uses classic (non post-quantum) recipients")
-    if not hooks.sandbox_ok():
-        print(f"warning: bwrap sandbox unavailable ({hooks.sandbox_problem()}), hooks run with the tracing fallback")
-    modules, _ = resolve(cfg, facts)
-    bad = False
+        ui.warn("repo uses classic (non post-quantum) recipients")
+    modules, notes = resolve(cfg)
+    ui.ok(f"profile {cfg.profile}: {len(modules)} module{'s' * (len(modules) != 1)}")
+    for note in notes:
+        ui.row("·", note, "dim", indent=0)
+    if any(m.hook for m in modules):
+        ui.ok(f"python for hooks  {ui.paint(hooks.python(), 'dim')}")
     for mod in modules:
         for tool in mod.meta.get("requires", []):
             if not shutil.which(tool):
-                print(f"warning: module {mod.name} requires {tool}, not found")
-        for folder in mod.hooks:
-            opts = hooks.options(mod)
-            if opts["live"]:
-                print(f"warning: hook {folder} is live (unverified: not sandboxed or round-trip checked)")
-            elif hooks.sandbox_ok():
-                bad |= not hooks.check(cfg, folder, facts.env(), opts)
-    if bad:
-        raise DotmodError("hook round-trip check failed")
+                ui.warn(f"{mod.name} requires {tool}, not found")

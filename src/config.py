@@ -5,14 +5,20 @@ import re
 import socket
 import sys
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 CONFIG_NAME = "dotmod.toml"
+OS_NAMES = {"linux": "linux", "darwin": "macos", "win32": "windows"}
+
+
+def current_os() -> str:
+    """linux | macos | windows."""
+    return OS_NAMES.get(sys.platform, sys.platform)
 
 
 class DotmodError(Exception):
-    """A user-facing failure: printed as `!!! message`, exit 1."""
+    """A user-facing failure: printed as `error: message`, exit 1."""
 
 
 @dataclass
@@ -25,8 +31,6 @@ class Config:
     identity: Path = Path("identity.age")
     classic: bool = False
     profile: str = "default"
-    profile_facts: dict = field(default_factory=dict)
-    probes: dict[str, str] = field(default_factory=dict)
 
     @property
     def modules_dir(self) -> Path:
@@ -36,9 +40,6 @@ class Config:
     def state_file(self) -> Path:
         return self.state_dir / "state.json"
 
-    @property
-    def hooks_file(self) -> Path:
-        return self.state_dir / "managed_hooks"
 
 
 def find_root(start: Path) -> Path:
@@ -46,7 +47,7 @@ def find_root(start: Path) -> Path:
     for d in [start, *start.parents]:
         if (d / CONFIG_NAME).is_file():
             return d
-    sys.exit(f"!!! no {CONFIG_NAME} found in {start} or its parents")
+    raise DotmodError(f"no {CONFIG_NAME} found in {start} or its parents")
 
 
 def state_dir() -> Path:
@@ -66,7 +67,7 @@ def data_dir() -> Path:
 def _chain(profiles: dict, name: str, seen: tuple[str, ...] = ()) -> list[dict]:
     """The profile and its bases, base first."""
     if name in seen or name not in profiles:
-        sys.exit(f"!!! bad profile {name!r} (unknown or circular extends)")
+        raise DotmodError(f"bad profile {name!r} (unknown or circular extends)")
     profile = profiles[name]
     base = _chain(profiles, profile["extends"], (*seen, name)) if "extends" in profile else []
     return base + [profile]
@@ -109,9 +110,7 @@ def load(repo: Path | None = None, profile: str | None = None) -> Config:
         host = socket.gethostname()
         profile = host if host in profiles else "default"
     chain = _chain(profiles, profile)
-    cfg = Config(root=root, modules=_modules(chain), state_dir=state_dir(), profile=profile,
-                 profile_facts={k: v for p in chain for k, v in p.get("facts", {}).items()},
-                 probes={n: f["run"] for n, f in data.get("facts", {}).items() if "run" in f})
+    cfg = Config(root=root, modules=_modules(chain), state_dir=state_dir(), profile=profile)
 
     secrets = data.get("secrets", {})
     if "file" in secrets:

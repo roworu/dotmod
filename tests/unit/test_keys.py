@@ -6,6 +6,7 @@ import pytest
 
 from conftest import write
 from dotmod import keys, secrets
+from dotmod.config import DotmodError
 
 needs_age = pytest.mark.skipif(not (shutil.which("age") and shutil.which("age-keygen")), reason="needs age")
 
@@ -24,9 +25,9 @@ def test_add_recipient_pq(cfg):
     keys.add_recipient(cfg, PQ)
     keys.add_recipient(cfg, PQ)
     assert cfg.recipients.read_text() == f"{PQ}\n"
-    with pytest.raises(SystemExit, match="classic recipient refused"):
+    with pytest.raises(DotmodError, match="classic recipient refused"):
         keys.add_recipient(cfg, CLASSIC)
-    with pytest.raises(SystemExit, match="is not an age recipient"):
+    with pytest.raises(DotmodError, match="is not an age recipient"):
         keys.add_recipient(cfg, "hello")
 
 
@@ -35,7 +36,7 @@ def test_add_recipient_classic(cfg):
     keys.add_recipient(cfg, CLASSIC)
     keys.add_recipient(cfg, SSH)
     assert keys._recipients(cfg) == [CLASSIC, SSH]
-    with pytest.raises(SystemExit, match="post-quantum recipient refused"):
+    with pytest.raises(DotmodError, match="post-quantum recipient refused"):
         keys.add_recipient(cfg, PQ)
 
 
@@ -47,24 +48,24 @@ def test_show(cfg, capsys):
 
 def test_init_refuses_existing_identity_and_classic_repos(cfg):
     write(cfg.identity, "x")
-    with pytest.raises(SystemExit, match="already exists"):
+    with pytest.raises(DotmodError, match="already exists"):
         keys.init(cfg)
     cfg.identity.unlink()
     cfg.classic = True
-    with pytest.raises(SystemExit, match="classic repo refuses"):
+    with pytest.raises(DotmodError, match="classic repo refuses"):
         keys.init(cfg)
 
 
 def test_passphrase_encrypt_on_windows(cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "win32")
-    with pytest.raises(SystemExit, match="not supported on windows"):
+    with pytest.raises(DotmodError, match="not supported on windows"):
         keys._passphrase_encrypt(tmp_path / "a", tmp_path / "b", "pw")
 
 
 def test_passphrase_encrypt_failure(monkeypatch, tmp_path):
     age = write(tmp_path / "age", "#!/bin/sh\n[ \"$1\" = --version ] && echo v1.3.1; exit 1\n", 0o755)
     monkeypatch.setenv("DOTMOD_AGE", str(age))
-    with pytest.raises(SystemExit, match="failed to encrypt the identity"):
+    with pytest.raises(DotmodError, match="failed to encrypt the identity"):
         keys._passphrase_encrypt(tmp_path / "a", tmp_path / "b", "pw")
 
 
@@ -106,7 +107,7 @@ def _decrypt_with_passphrase(src, dst, passphrase) -> bool:
 
 @needs_age
 def test_rekey(cfg, capsys):
-    with pytest.raises(SystemExit, match="no recipients"):
+    with pytest.raises(DotmodError, match="no recipients"):
         keys.rekey(cfg)
     cfg.identity.parent.mkdir(parents=True)
     subprocess.run(["age-keygen", "-pq", "-o", str(cfg.identity)], check=True, capture_output=True)
@@ -121,4 +122,4 @@ def test_rekey(cfg, capsys):
     keys.rekey(cfg)
     assert a.read_bytes() != before
     assert secrets.decrypt_bytes(secrets.identity_text(cfg), a) == b"secret"
-    assert capsys.readouterr().out == "rekeyed modules/m/.a.age\n"
+    assert capsys.readouterr().out == "✓ rekeyed modules/m/.a.age\n"
