@@ -1,9 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directory: /tools/age   # pins the bundled age release 
+    directory: /tools/age   # pins the bundled age release
     schedule:
       interval: daily
+    allow:
+      - dependency-type: all  # tool deps are all `// indirect`, skipped by default
   - package-ecosystem: github-actions
     directory: /
     schedule:
