@@ -1,6 +1,6 @@
 module dotmod/tools/age
 
-go 1.25.0
+go 1.26.0
 
 tool (
 	filippo.io/age/cmd/age
@@ -13,6 +13,6 @@ require (
 	filippo.io/hpke v0.4.0 // indirect
 	filippo.io/nistec v0.0.4 // indirect
 	golang.org/x/crypto v0.55.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
-	golang.org/x/term v0.45.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
 )
