@@ -69,3 +69,16 @@ def test_resolve_missing_module(cfg):
     cfg.modules = ["ghost"]
     with pytest.raises(DotmodError, match="'ghost' not found"):
         resolve(cfg)
+
+
+def test_bash_hook_is_found_and_python_wins(cfg, monkeypatch):
+    monkeypatch.setattr(module, "current_os", lambda: "linux")
+    d = mod(cfg, "m", {"_hook.sh": "", ".x": ""})
+    m = load_module(cfg, "m")
+    assert m.hook == d / "_hook.sh" and list(m.files) == [".x"]
+    write(d / "_linux/_hook.sh", "")
+    assert load_module(cfg, "m").hook == d / "_linux/_hook.sh"  # os dir beats the common python hook
+    write(d / "_hook.py", "")
+    assert load_module(cfg, "m").hook == d / "_linux/_hook.sh"
+    write(d / "_linux/_hook.py", "")
+    assert load_module(cfg, "m").hook == d / "_linux/_hook.py"

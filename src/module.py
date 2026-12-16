@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotmod.config import Config, DotmodError, current_os
 
-HOOK = "_hook.py"
+HOOKS = ("_hook.py", "_hook.sh")  # python wins if a folder has both
 # tool caches that land in module dirs, never linked
 CACHE_DIRS = {"__pycache__", ".ruff_cache", ".mypy_cache", ".pytest_cache"}
 # module docs; only the one at the module root, vendored trees may ship their own README.md
@@ -21,13 +21,13 @@ class Module:
     path: Path
     meta: dict
     files: dict[str, Path] = field(default_factory=dict)  # rel path -> source
-    hook: Path | None = None  # _<os>/_hook.py, else _hook.py
+    hook: Path | None = None  # _<os>/_hook.{py,sh}, else _hook.{py,sh}
 
 
 def _walk(base: Path, files: dict, common: bool, exclude: list[str]) -> None:
     for src in sorted(base.rglob("*")):
         rel = src.relative_to(base)
-        if not src.is_file() or CACHE_DIRS.intersection(rel.parts) or src.name == HOOK:
+        if not src.is_file() or CACHE_DIRS.intersection(rel.parts) or src.name in HOOKS:
             continue
         if common and (rel.parts[0].startswith("_") or rel.as_posix() in ("module.toml", README)
                        or any(fnmatch.fnmatch(rel.as_posix(), g) for g in exclude)):
@@ -53,7 +53,7 @@ def load_module(cfg: Config, name: str) -> Module:
     os_dir = path / OS_DIRS.get(current_os(), "_none")
     if os_dir.is_dir():
         _walk(os_dir, mod.files, False, [])
-    for hook in (os_dir / HOOK, path / HOOK):
+    for hook in (d / h for d in (os_dir, path) for h in HOOKS):
         if hook.is_file():
             mod.hook = hook
             break

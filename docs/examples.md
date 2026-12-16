@@ -40,27 +40,54 @@ The values of `{{HOMELAB_HOST}}` and `{{HOMELAB_USER}}` live in `secrets.env.age
 
 ## fonts: a first hook
 
-```python
---8<-- "examples/modules/fonts/_hook.py"
-```
+Each hook comes in python (`_hook.py`) and bash (`_hook.sh`). Keep the one you like and
+delete the other: if both are there, `_hook.py` runs.
+
+=== "python"
+
+    ```python
+    --8<-- "examples/modules/fonts/_hook.py"
+    ```
+
+=== "bash"
+
+    ```bash
+    --8<-- "examples/modules/fonts/_hook.sh"
+    ```
 
 Downloads a font, checks its SHA-256 and unpacks it. To upgrade, change `URL` and `SHA256`: the next
-`apply` runs `install()` again.
+`apply` runs `install` again.
 
 ## llama: a hook per machine
 
-```python
---8<-- "examples/modules/llama/_hook.py"
-```
+=== "python"
+
+    ```python
+    --8<-- "examples/modules/llama/_hook.py"
+    ```
+
+=== "bash"
+
+    ```bash
+    --8<-- "examples/modules/llama/_hook.sh"
+    ```
 
 Builds llama.cpp, with CUDA on the `workstation` profile (`DOTMOD_PROFILE`). For a new release run
 `dotmod hook llama install`.
 
 ## zsh: a bigger hook
 
-```python
---8<-- "examples/modules/zsh/_hook.py"
-```
+=== "python"
+
+    ```python
+    --8<-- "examples/modules/zsh/_hook.py"
+    ```
+
+=== "bash"
+
+    ```bash
+    --8<-- "examples/modules/zsh/_hook.sh"
+    ```
 
 Downloads plugins and writes a PATH from the folders that exist. `.zshrc` stays a plain link and
 sources what the hook wrote.

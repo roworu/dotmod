@@ -11,7 +11,7 @@ A dotfiles manager with modules, per-host profiles, hooks and post-quantum age s
 - one module per app, with `_linux/`, `_macos/` and `_windows/` folders
 - profiles per machine
 - secrets with age (post-quantum), as `{{KEY}}` placeholders or whole `.age` files
-- plain python `_hook.py` hooks for anything that is not a file
+- plain python `_hook.py` or bash `_hook.sh` hooks for anything that is not a file
 
 ## Install
 

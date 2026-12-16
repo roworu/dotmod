@@ -239,3 +239,37 @@ def test_hooks_run_when_dotmod_is_a_frozen_binary(env):
     assert marker(env).read_text() == "on\n"
     env.ok("remove")
     assert env.tree() == {}
+
+
+SH_HOOK = '''\
+DIR=~/.cache/sh
+install() { mkdir -p "$DIR"; echo "$DOTMOD_PROFILE" > "$DIR/marker"; echo "hello from bash"; }
+uninstall() { rm -rf "$DIR"; rmdir ~/.cache 2>/dev/null || true; }
+'''
+
+
+def test_bash_hook_runs_on_apply_and_remove(env):
+    env.module("m", {"_hook.sh": SH_HOOK, ".x": "x"})
+    env.use("m")
+    out = env.apply().out
+    assert "│ hello from bash" in out and "✓ m install" in out
+    assert marker(env, "sh").read_text() == "t\n" and not (env.home / "_hook.sh").exists()
+    env.ok("remove")
+    assert env.tree() == {}
+
+
+def test_changed_bash_hook_reruns_and_a_failing_command_fails_it(env):
+    env.module("m", {"_hook.sh": SH_HOOK})
+    env.use("m")
+    env.apply()
+    assert env.ok("plan").plan() == []
+    env.write(env.repo / "modules/m/_hook.sh", 'install() { false; echo after; }\n')
+    out = env.fail("apply", "--yes").out
+    assert "m install" in out and "after" not in out
+
+
+def test_python_hook_wins_over_bash_in_the_same_folder(env):
+    env.module("m", {"_hook.sh": SH_HOOK}, hook=hook("h"))
+    env.use("m")
+    env.apply()
+    assert marker(env).exists() and not marker(env, "sh").exists()

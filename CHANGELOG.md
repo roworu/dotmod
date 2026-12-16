@@ -1,5 +1,10 @@
 # changelog
 
+## 0.2.1
+
+- hooks can be bash: `_hook.sh` with `install` and an optional `uninstall` function, run with `bash` under `set -e`
+- the docs and the example hooks show each hook in python and bash
+
 ## 0.2.0
 
 - simpler and sturdier: dotmod no longer tracks what hooks write. No bwrap sandbox, no tracing, no leftover or stray checks, no stored hook sources, no `hook check`; `doctor` no longer runs hooks

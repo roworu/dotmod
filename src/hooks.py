@@ -1,4 +1,4 @@
-"""Hooks: plain install()/uninstall() functions in a module's _hook.py, run as they are.
+"""Hooks: plain install()/uninstall() functions in a module's _hook.py or _hook.sh, run as they are.
 
 A hook must be safe to run again: `apply` reruns install() whenever the hook's source changes.
 state.json keeps "module -> source hash" per hook that ran, so a disabled module's uninstall()
@@ -39,6 +39,14 @@ except Exception as e:
     traceback.print_exception(type(e), e, tb)
     sys.exit(1)
 """
+# sources a bash hook and calls install or uninstall the same way, under `set -e`
+BASH_RUNNER = """
+set -e
+source "$1"
+if declare -F "$2" >/dev/null; then "$2"
+elif [ "$2" != uninstall ]; then echo "$1 defines no $2()" >&2; exit 1
+fi
+"""
 OUT = "  │ "
 
 
@@ -72,6 +80,15 @@ def python() -> str:
     raise DotmodError("hooks need python >= 3.11 on PATH (this dotmod binary can't run them itself)")
 
 
+def _command(mod: Module, action: str) -> list[str]:
+    """How to run the hook's action: python for _hook.py, bash for _hook.sh."""
+    if mod.hook.suffix != ".sh":
+        return [python(), "-P", "-c", RUNNER, str(mod.hook), action]
+    if not (bash := shutil.which("bash")):
+        raise DotmodError(f"{mod.name}: _hook.sh needs bash on PATH")
+    return [bash, "-c", BASH_RUNNER, "bash", str(mod.hook), action]
+
+
 def run(cfg: Config, mod: Module, action: str) -> str:
     """Run one hook function with its output indented; returns "" on success, else why it failed."""
     env = {**_environ(), "PYTHONUNBUFFERED": "1", "DOTMOD_MODULE_DIR": str(mod.hook.parent),
@@ -79,7 +96,7 @@ def run(cfg: Config, mod: Module, action: str) -> str:
     t0 = time.monotonic()
     tail = ""
     ui.row("▸", f"{mod.name} {ui.paint(action, 'dim')}", "cyan", indent=0)
-    with subprocess.Popen([python(), "-P", "-c", RUNNER, str(mod.hook), action], env=env,
+    with subprocess.Popen(_command(mod, action), env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         for raw in proc.stdout:
             line = raw.decode("utf-8", "replace").rstrip()

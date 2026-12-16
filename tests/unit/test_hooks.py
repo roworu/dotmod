@@ -98,3 +98,43 @@ def test_python_when_frozen(monkeypatch, tmp_path):
     hooks.python.cache_clear()
     write(tmp_path / "python3", f"#!/bin/sh\nexec {sys.executable} \"$@\"\n", 0o755)
     assert hooks.python() == str(tmp_path / "python3")
+
+
+SH_HOOK = '''\
+M=~/marker
+install() { echo "hi from $DOTMOD_MODULE_DIR $DOTMOD_PROFILE"; echo on > "$M"; }
+uninstall() { rm "$M"; }
+'''
+
+
+def sh_mod(cfg, body=SH_HOOK):
+    write(cfg.modules_dir / "s" / "_hook.sh", body)
+    return load_module(cfg, "s")
+
+
+def test_bash_hook_runs_install_and_uninstall(cfg, home, capsys):
+    m = sh_mod(cfg)
+    assert hooks.run(cfg, m, "install") == ""
+    out = capsys.readouterr().out
+    assert f"  │ hi from {m.hook.parent} default\n" in out and "✓ s install" in out
+    assert (home / "marker").read_text() == "on\n"
+    assert hooks.run(cfg, m, "uninstall") == "" and not (home / "marker").exists()
+
+
+def test_bash_hook_fails_on_any_failing_command(cfg, capsys):
+    m = sh_mod(cfg, 'install() { echo before; false; echo after; }\n')
+    assert hooks.run(cfg, m, "install") == "before"
+    assert "after" not in capsys.readouterr().out
+    assert hooks.run(cfg, sh_mod(cfg, 'install() { exit 3; }\n'), "install") == "install() failed"
+
+
+def test_bash_hook_missing_functions(cfg):
+    m = sh_mod(cfg, "x=1\n")
+    assert hooks.run(cfg, m, "uninstall") == ""  # optional
+    assert hooks.run(cfg, m, "install").endswith("defines no install()")
+
+
+def test_bash_hook_needs_bash(cfg, monkeypatch):
+    monkeypatch.setattr(hooks.shutil, "which", lambda name: None)
+    with pytest.raises(DotmodError, match="needs bash"):
+        hooks.run(cfg, sh_mod(cfg), "install")

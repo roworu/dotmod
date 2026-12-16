@@ -1,6 +1,7 @@
 # dotmod examples
 
-A small dotfiles repo. Each module teaches one thing, from easy to complex. The
+A small dotfiles repo. Each module teaches one thing, from easy to complex. Each hook comes in
+python (`_hook.py`) and bash (`_hook.sh`); if both are there, `_hook.py` runs. The
 [docs](https://roworu.github.io/dotmod/examples/) explain them.
 
 | Module | Teaches |
