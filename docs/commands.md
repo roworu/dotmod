@@ -1,6 +1,7 @@
 # Commands
 
-Global flags: `--repo PATH` (default: the nearest `dotmod.toml` upwards) and `--profile NAME`.
+Global flags: `--repo PATH` (default: the nearest `dotmod.toml` upwards), `--profile NAME`
+and `-v`/`--verbose` (show hook output while hooks run).
 On failure a command prints `error: <reason>` and exits non-zero. `NO_COLOR=1` turns off colors.
 
 | Command | Does |
@@ -41,12 +42,18 @@ files and runs new or changed hooks:
 
 ```
 ✓ files 2 linked, 1 removed
-▸ zsh install
-  │ 2 plugins downloaded
 ✓ zsh install  1.2s
+
+Notes
+  ! zsh: restart your shell
 
 ✓ done
 ```
+
+On a terminal a running hook shows one status line with its last output line; its full output is
+shown only if it fails. With `--verbose`, or when the output isn't a terminal, the output is printed
+indented under a `▸ zsh install` line. Lines a hook writes to `$DOTMOD_NOTES` are listed under
+`Notes` at the end.
 
 - `--yes`: don't ask.
 - `--force`: rewrite every file and rerun every hook.

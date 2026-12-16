@@ -44,6 +44,10 @@ function. dotmod runs it from the repo.
 - `_<os>/_hook.py` (or `.sh`) replaces the common hook on that os. If a folder has both, `_hook.py`
   wins.
 - Environment: `DOTMOD_MODULE_DIR` (the hook's folder) and `DOTMOD_PROFILE`, for per-machine choices.
+- On a terminal a hook's output is hidden unless it fails (`--verbose` shows it). For a message the
+  user must see, such as a command to run by hand, append a line to the file `$DOTMOD_NOTES`:
+  `apply` lists these lines last. Python: `open(os.environ["DOTMOD_NOTES"], "a").write("...\n")`,
+  bash: `echo "..." >> "$DOTMOD_NOTES"`.
 - An exception or `sys.exit(<non-zero>)` fails a python hook. A bash hook runs under `set -e`, so
   any failing command fails it. stdin is closed.
 - The release binary runs python hooks with `python3` (3.11 or newer) from `PATH`, bash hooks

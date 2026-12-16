@@ -142,7 +142,12 @@ def remove(cfg: Config) -> None:
 
 
 def report(failed: dict[str, str], again: str) -> None:
-    """List hook failures last, where they're seen, and exit 1 if any."""
+    """List hook notes, then hook failures last, where they're seen, and exit 1 if any."""
+    if hooks.NOTES:
+        print()
+        ui.head("Notes")
+        for name, line in hooks.NOTES:
+            ui.row("!", f"{name}: {line}", "yellow")
     if failed:
         n = len(failed)
         print()
@@ -158,6 +163,7 @@ def main() -> None:
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('dotmod')}")
     parser.add_argument("--repo", type=Path, help="dotfiles repo (default: nearest dotmod.toml upwards)")
     parser.add_argument("--profile", help="profile name (default: hostname, else 'default')")
+    parser.add_argument("--verbose", "-v", action="store_true", help="show hook output while hooks run")
     sub = parser.add_subparsers(dest="command", required=True)
     pl = sub.add_parser("plan", help="show what apply would change")
     ap = sub.add_parser("apply", help="link enabled modules and run their hooks")
@@ -185,6 +191,7 @@ def main() -> None:
     sec.add_argument("action", choices=["edit", "encrypt", "cat", "pull"])
     sec.add_argument("file", type=Path, nargs="?", help="module file (edit: .age file, default the env secrets)")
     args = parser.parse_args()
+    hooks.VERBOSE = args.verbose
     sys.stdout.reconfigure(errors="replace")  # hook output and marks on a non-utf8 console
     try:
         run(args, parser)

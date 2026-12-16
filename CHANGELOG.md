@@ -1,5 +1,10 @@
 # changelog
 
+## 0.2.2
+
+- on a terminal a running hook shows one status line instead of its full output; the output is shown if the hook fails, or always with the new `-v`/`--verbose` flag
+- hooks can append lines to the file `$DOTMOD_NOTES`; they are listed under `Notes` at the end of `apply`, `remove` and `hook`
+
 ## 0.2.1
 
 - hooks can be bash: `_hook.sh` with `install` and an optional `uninstall` function, run with `bash` under `set -e`

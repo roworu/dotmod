@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dotmod"
-version = "0.2.1"
+version = "0.2.2"
 description = "dotfiles manager: modules, per-host profiles, hooks, age secrets"
 readme = "README.md"
 requires-python = ">=3.11"

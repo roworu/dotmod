@@ -11,7 +11,10 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
+from pathlib import Path
 
 from dotmod import ui
 from dotmod.config import Config, DotmodError
@@ -48,6 +51,9 @@ elif [ "$2" != uninstall ]; then echo "$1 defines no $2()" >&2; exit 1
 fi
 """
 OUT = "  │ "
+SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+VERBOSE = False  # stream hook output even on a terminal (--verbose)
+NOTES: list[tuple[str, str]] = []  # (module, line) hooks wrote to $DOTMOD_NOTES, shown at the end
 
 
 def digest(mod: Module) -> str:
@@ -89,23 +95,61 @@ def _command(mod: Module, action: str) -> list[str]:
     return [bash, "-c", BASH_RUNNER, "bash", str(mod.hook), action]
 
 
-def run(cfg: Config, mod: Module, action: str) -> str:
-    """Run one hook function with its output indented; returns "" on success, else why it failed."""
-    env = {**_environ(), "PYTHONUNBUFFERED": "1", "DOTMOD_MODULE_DIR": str(mod.hook.parent),
-           "DOTMOD_PROFILE": cfg.profile}
-    t0 = time.monotonic()
-    tail = ""
-    ui.row("▸", f"{mod.name} {ui.paint(action, 'dim')}", "cyan", indent=0)
-    with subprocess.Popen(_command(mod, action), env=env,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
-        for raw in proc.stdout:
-            line = raw.decode("utf-8", "replace").rstrip()
+def _read(proc: subprocess.Popen, lines: list[str], echo: bool) -> None:
+    """Collect the hook's output lines, printing them indented if echo."""
+    for raw in proc.stdout:
+        line = raw.decode("utf-8", "replace").rstrip()
+        lines.append(line)
+        if echo:
             print(ui.paint(OUT, "dim") + line, flush=True)
-            tail = line.strip() or tail
+
+
+def _spin(reader: threading.Thread, lines: list[str], title: str, width: int) -> None:
+    """Redraw one status line with the hook's last output line until it is done."""
+    i = 0
+    while reader.is_alive():
+        last = next((ln.split("\r")[-1].strip() for ln in reversed(lines) if ln.strip()), "")
+        print(f"\r\033[K{ui.paint(SPIN[i % len(SPIN)], 'cyan')} {title}  {ui.paint(last[:width], 'dim')}",
+              end="", flush=True)
+        i += 1
+        reader.join(0.1)
+    print("\r\033[K", end="", flush=True)
+
+
+def run(cfg: Config, mod: Module, action: str) -> str:
+    """Run one hook function; returns "" on success, else why it failed.
+
+    On a terminal the output is hidden behind a status line and shown only if the hook fails;
+    otherwise (or with --verbose) it is streamed indented.
+    """
+    live = not VERBOSE and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+    title = f"{mod.name} {ui.paint(action, 'dim')}"
+    lines: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        notes = Path(tmp) / "notes"
+        env = {**_environ(), "PYTHONUNBUFFERED": "1", "DOTMOD_MODULE_DIR": str(mod.hook.parent),
+               "DOTMOD_PROFILE": cfg.profile, "DOTMOD_NOTES": str(notes)}
+        t0 = time.monotonic()
+        if not live:
+            ui.row("▸", title, "cyan", indent=0)
+        with subprocess.Popen(_command(mod, action), env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+            if live:
+                reader = threading.Thread(target=_read, args=(proc, lines, False), daemon=True)
+                reader.start()
+                _spin(reader, lines, title, shutil.get_terminal_size().columns - len(mod.name) - len(action) - 6)
+            else:
+                _read(proc, lines, True)
+        if notes.exists():
+            NOTES.extend((mod.name, ln) for ln in notes.read_text("utf-8", "replace").splitlines() if ln.strip())
     took = f"{time.monotonic() - t0:.1f}s"
     if proc.returncode:
+        if live:
+            ui.row("▸", title, "cyan", indent=0)
+            for line in lines:
+                print(ui.paint(OUT, "dim") + line)
         ui.row("✗", f"{mod.name} {action} failed", "red", took, indent=0)
-        return tail or f"{action}() failed"
+        return next((ln.strip() for ln in reversed(lines) if ln.strip()), f"{action}() failed")
     ui.row("✓", f"{mod.name} {action}", "green", took, indent=0)
     return ""
 
