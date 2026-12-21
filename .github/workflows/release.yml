@@ -12,16 +12,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: tests/e2e/run.sh
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install uv rust-just
+      - run: just test-all
 
   build:
     needs: test
     strategy:
       matrix:
         include:
-          - {os: ubuntu-latest, name: dotmod-linux-x86_64, ext: '', sep: ':'}
-          - {os: macos-latest, name: dotmod-macos-arm64, ext: '', sep: ':'}
-          - {os: windows-latest, name: dotmod-windows-x86_64.exe, ext: .exe, sep: ';'}
+          - {os: ubuntu-latest, name: dotmod-linux-x86_64, ext: ''}
+          - {os: macos-latest, name: dotmod-macos-arm64, ext: ''}
+          - {os: windows-latest, name: dotmod-windows-x86_64.exe, ext: .exe}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -31,33 +35,19 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: tools/age/go.mod
-      - run: pip install . pyinstaller
+      - run: pip install uv rust-just
       - name: build
         shell: bash
         run: |
-          echo "from dotmod.cli import main; main()" > entry.py
-          (cd tools/age && go build -o ../../age-bin/ filippo.io/age/cmd/age filippo.io/age/cmd/age-keygen)
-          pyinstaller --onefile --name dotmod --copy-metadata dotmod \
-            --add-binary "age-bin/age${{ matrix.ext }}${{ matrix.sep }}bin" \
-            --add-binary "age-bin/age-keygen${{ matrix.ext }}${{ matrix.sep }}bin" entry.py
+          just build
           mkdir out
-          cp dist/dotmod* "out/${{ matrix.name }}"
-      # the e2e tests drive whichever `dotmod` is first on PATH: here the built binary, plus the age we built
+          cp "dist/dotmod${{ matrix.ext }}" "out/${{ matrix.name }}"
+      # the hostname tests need unprivileged user namespaces (`unshare -u -r`)
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: e2e tests against the binary
         if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          pip install pytest pexpect
-          export PATH="$PWD/age-bin:$PWD/dist:$PATH"
-          if [ "$RUNNER_OS" = Linux ]; then
-            # the hostname tests need unprivileged user namespaces (`unshare -u -r`)
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            # the bundled age always wins over PATH, so a fake old age on PATH can't be tested
-            python -m pytest tests/e2e \
-              --deselect tests/e2e/test_keys.py::test_old_age_on_path_is_a_hard_stop_with_install_hints
-          else  # the other tests assume linux (_linux folders, hostname profile)
-            python -m pytest tests/e2e/test_hooks.py
-          fi
+        run: just test-binary
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
@@ -68,15 +58,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install uv rust-just
       - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
       - name: notes from CHANGELOG.md
-        run: |
-          v="${GITHUB_REF_NAME#v}"
-          awk -v v="$v" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
-          test -s notes.md || { echo "no CHANGELOG.md section for $v"; exit 1; }
+        run: just notes "${GITHUB_REF_NAME#v}" > notes.md
       - uses: softprops/action-gh-release@v3
         with:
           files: out/*
