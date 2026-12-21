@@ -1,8 +1,8 @@
 """Terminal output: colors, ~ paths, headings and marked lines."""
 
-import os
-import sys
-from pathlib import Path
+lazy import os
+lazy import sys
+lazy from pathlib import Path
 
 CODES = {"red": "31", "green": "32", "yellow": "33", "blue": "34", "cyan": "36", "dim": "2", "bold": "1"}
 

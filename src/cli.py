@@ -1,21 +1,29 @@
 """dotmod command line: plan, apply, remove, keys, secrets edit."""
 
-import argparse
-import contextlib
-import hashlib
-import os
-import subprocess
-import sys
-import tempfile
-from collections.abc import Iterator
-from importlib.metadata import version
-from pathlib import Path
+lazy import argparse
+lazy import contextlib
+lazy import hashlib
+lazy import os
+lazy import subprocess
+lazy import sys
+lazy import tempfile
+lazy from collections.abc import Iterator
+lazy from importlib.metadata import version
+lazy from pathlib import Path
 
-from dotmod import hooks, keys, scaffold, secrets, ui
-from dotmod.config import Config, DotmodError, edit_profile_modules, load
-from dotmod.link import (Item, Plan, apply_files, desired_items, drift, make_plan, print_plan, pull,
-                         read_state, unlink_all)
-from dotmod.module import Module, load_module, resolve
+lazy from dotmod import hooks, keys, scaffold, secrets, ui
+lazy from dotmod.config import Config, DotmodError, edit_profile_modules, load
+lazy from dotmod.link import (Item, Plan, apply_files, desired_items, drift, make_plan, print_plan, pull,
+                              read_state, unlink_all)
+lazy from dotmod.module import Module, load_module, resolve
+
+
+class ShowVersion(argparse.Action):
+    """--version, looking the version up only when asked: importlib.metadata is slow to import."""
+
+    def __call__(self, parser: argparse.ArgumentParser, *_: object) -> None:
+        """Print the version and exit."""
+        parser.exit(message=f"{parser.prog} {version('dotmod')}\n")
 
 
 def elevate_if_needed() -> None:
@@ -160,7 +168,7 @@ def report(failed: dict[str, str], again: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="dotmod")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('dotmod')}")
+    parser.add_argument("--version", action=ShowVersion, nargs=0, help="show the version and exit")
     parser.add_argument("--repo", type=Path, help="dotfiles repo (default: nearest dotmod.toml upwards)")
     parser.add_argument("--profile", help="profile name (default: hostname, else 'default')")
     parser.add_argument("--verbose", "-v", action="store_true", help="show hook output while hooks run")

@@ -1,7 +1,9 @@
 # changelog
 
-## 0.2.3
+## 0.3.0
 
+- installing with pip or uv needs python >= 3.15; the release binaries bring their own, and still run python hooks with `python3` 3.11 or newer
+- faster start: modules are imported only when used, and the version is looked up only for `--version`
 - a hook reruns when a file in its module's `_data/` is added, changed or removed; modules without `_data/` keep their hash, so their hooks don't rerun after the update
 
 ## 0.2.2

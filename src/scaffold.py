@@ -1,12 +1,12 @@
 """init, new and doctor: scaffold a repo or module, check the setup."""
 
-import shutil
-import subprocess
-from pathlib import Path
+lazy import shutil
+lazy import subprocess
+lazy from pathlib import Path
 
-from dotmod import hooks, keys, secrets, ui
-from dotmod.config import CONFIG_NAME, Config, DotmodError, load
-from dotmod.module import resolve
+lazy from dotmod import hooks, keys, secrets, ui
+lazy from dotmod.config import CONFIG_NAME, Config, DotmodError, load
+lazy from dotmod.module import resolve
 
 DOTMOD_TOML = """\
 [secrets]

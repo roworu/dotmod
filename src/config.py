@@ -1,12 +1,12 @@
 """Load dotmod.toml and locate the repo and the state dir."""
 
-import os
-import re
-import socket
-import sys
-import tomllib
-from dataclasses import dataclass
-from pathlib import Path
+lazy import os
+lazy import re
+lazy import socket
+lazy import sys
+lazy import tomllib
+lazy from dataclasses import dataclass
+lazy from pathlib import Path
 
 CONFIG_NAME = "dotmod.toml"
 OS_NAMES = {"linux": "linux", "darwin": "macos", "win32": "windows"}

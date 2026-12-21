@@ -6,21 +6,21 @@ state.json keeps "module -> source hash" per hook that ran, so a disabled module
 still runs and an unchanged hook isn't rerun.
 """
 
-import functools
-import hashlib
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
-import threading
-import time
-from pathlib import Path
+lazy import functools
+lazy import hashlib
+lazy import os
+lazy import shutil
+lazy import subprocess
+lazy import sys
+lazy import tempfile
+lazy import threading
+lazy import time
+lazy from pathlib import Path
 
-from dotmod import ui
-from dotmod.config import Config, DotmodError
-from dotmod.link import read_state, write_state
-from dotmod.module import CACHE_DIRS, Module, load_module
+lazy from dotmod import ui
+lazy from dotmod.config import Config, DotmodError
+lazy from dotmod.link import read_state, write_state
+lazy from dotmod.module import CACHE_DIRS, Module, load_module
 
 # imports a hook file and calls install() or uninstall() (a missing uninstall() is a no-op);
 # an exception's traceback starts at the first frame in the hook file

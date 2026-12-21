@@ -5,20 +5,20 @@ source state.json recorded, so a moved repo still works) is dotmod's. A copy (re
 is only an index of the paths dotmod wrote, so a later run knows where to look for stale ones.
 """
 
-import hashlib
-import json
-import os
-import shutil
-import stat
-import sys
-from dataclasses import dataclass, field
-from pathlib import Path
+lazy import hashlib
+lazy import json
+lazy import os
+lazy import shutil
+lazy import stat
+lazy import sys
+lazy from dataclasses import dataclass, field
+lazy from pathlib import Path
 
-from dotmod import secrets as secrets_mod
-from dotmod import ui
-from dotmod.config import Config, DotmodError
-from dotmod.module import Module
-from dotmod.secrets import PLACEHOLDER_RE
+lazy from dotmod import secrets as secrets_mod
+lazy from dotmod import ui
+lazy from dotmod.config import Config, DotmodError
+lazy from dotmod.module import Module
+lazy from dotmod.secrets import PLACEHOLDER_RE
 
 AGE_SUFFIX = ".age"
 

@@ -1,4 +1,4 @@
-FROM registry.fedoraproject.org/fedora:43
+FROM registry.fedoraproject.org/fedora:45
 RUN dnf install -y python3 python3-pip python3-pytest python3-pexpect age git procps-ng \
     && dnf clean all
 WORKDIR /src
