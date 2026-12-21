@@ -23,7 +23,8 @@ class ShowVersion(argparse.Action):
 
     def __call__(self, parser: argparse.ArgumentParser, *_: object) -> None:
         """Print the version and exit."""
-        parser.exit(message=f"{parser.prog} {version('dotmod')}\n")
+        print(f"{parser.prog} {version('dotmod')}")
+        parser.exit()
 
 
 def elevate_if_needed() -> None:

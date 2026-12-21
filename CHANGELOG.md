@@ -1,5 +1,9 @@
 # changelog
 
+## 0.3.1
+
+- `--version` prints to stdout again, so `$(dotmod --version)` works
+
 ## 0.3.0
 
 - removed: `dotmod enable` and `dotmod disable`. Edit the `modules` list in `dotmod.toml` instead
