@@ -24,6 +24,21 @@ extends = "default"
 modules = ["alacritty"]
 ```
 
+## One machine only
+
+If `dotmod.local.toml` is next to `dotmod.toml`, its list replaces the profile's modules on this
+machine. Here only `ssh` is enabled, whatever the profile has:
+
+```toml
+modules = ["ssh"]
+```
+
+Don't commit it: `init` adds it to `.gitignore`, in an older repo add it yourself. With `--profile`
+the file is ignored.
+
+`dotmod enable --local NAME` and `dotmod disable --local NAME` edit the list. If there is no file yet,
+`enable --local` starts with only that module, `disable --local` with the profile's modules without it.
+
 ## Files
 
 `modules/<name>/` mirrors `$HOME`: `modules/zsh/.zshrc` is linked to `~/.zshrc`. Not linked:

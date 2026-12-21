@@ -5,7 +5,7 @@ lazy import tomllib
 lazy from dataclasses import dataclass, field
 lazy from pathlib import Path
 
-lazy from dotmod.config import Config, DotmodError, current_os
+lazy from dotmod.config import LOCAL_NAME, Config, DotmodError, current_os
 
 HOOKS = ("_hook.py", "_hook.sh")  # python wins if a folder has both
 # tool caches that land in module dirs, never linked
@@ -61,9 +61,11 @@ def load_module(cfg: Config, name: str) -> Module:
 
 
 def resolve(cfg: Config) -> tuple[list[Module], list[str]]:
-    """The enabled modules for this os, and a note per skipped one."""
-    mods, notes = [], []
+    """The enabled modules for this os, and notes: a local module list, skipped modules."""
+    mods, notes = [], [f"modules from {LOCAL_NAME}"] if cfg.local else []
     for name in cfg.modules:
+        if cfg.local and not (cfg.modules_dir / name).is_dir():
+            raise DotmodError(f"{LOCAL_NAME}: module {name!r} not found under modules/")
         mod = load_module(cfg, name)
         platforms = mod.meta.get("platforms")
         if platforms and current_os() not in platforms:

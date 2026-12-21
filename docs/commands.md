@@ -8,7 +8,7 @@ On failure a command prints `error: <reason>` and exits non-zero. `NO_COLOR=1` t
 |---|---|
 | `init [PATH]` | make a repo, an example module and an age key (prints the passphrase once: save it) |
 | `new NAME [--hook]` | make `modules/NAME/` with a `module.toml` (and a `_hook.py` template) |
-| `enable NAME` / `disable NAME` | add or drop a module in the current profile |
+| `enable NAME` / `disable NAME` | add or drop a module in the current profile (`--local`: [only on this machine](modules.md#one-machine-only)) |
 | `plan` | show what `apply` would change |
 | `apply [--yes] [--force] [--adopt]` | link files, run hooks |
 | `status` | report drift, exit 1 if any |
