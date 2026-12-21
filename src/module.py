@@ -1,11 +1,11 @@
 """Modules: module.toml (os overrides), files (common, then _<os>/) and the enabled set."""
 
-import fnmatch
-import tomllib
-from dataclasses import dataclass, field
-from pathlib import Path
+lazy import fnmatch
+lazy import tomllib
+lazy from dataclasses import dataclass, field
+lazy from pathlib import Path
 
-from dotmod.config import Config, DotmodError, current_os
+lazy from dotmod.config import Config, DotmodError, current_os
 
 HOOKS = ("_hook.py", "_hook.sh")  # python wins if a folder has both
 # tool caches that land in module dirs, never linked

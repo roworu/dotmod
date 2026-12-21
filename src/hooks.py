@@ -1,25 +1,26 @@
 """Hooks: plain install()/uninstall() functions in a module's _hook.py or _hook.sh, run as they are.
 
-A hook must be safe to run again: `apply` reruns install() whenever the hook's source changes.
+A hook must be safe to run again: `apply` reruns install() whenever the hook's source or a file
+in the module's _data/ changes.
 state.json keeps "module -> source hash" per hook that ran, so a disabled module's uninstall()
 still runs and an unchanged hook isn't rerun.
 """
 
-import functools
-import hashlib
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
-import threading
-import time
-from pathlib import Path
+lazy import functools
+lazy import hashlib
+lazy import os
+lazy import shutil
+lazy import subprocess
+lazy import sys
+lazy import tempfile
+lazy import threading
+lazy import time
+lazy from pathlib import Path
 
-from dotmod import ui
-from dotmod.config import Config, DotmodError
-from dotmod.link import read_state, write_state
-from dotmod.module import Module, load_module
+lazy from dotmod import ui
+lazy from dotmod.config import Config, DotmodError
+lazy from dotmod.link import read_state, write_state
+lazy from dotmod.module import CACHE_DIRS, Module, load_module
 
 # imports a hook file and calls install() or uninstall() (a missing uninstall() is a no-op);
 # an exception's traceback starts at the first frame in the hook file
@@ -57,8 +58,15 @@ NOTES: list[tuple[str, str]] = []  # (module, line) hooks wrote to $DOTMOD_NOTES
 
 
 def digest(mod: Module) -> str:
-    """Hash of the hook's source: install() reruns when it changes."""
-    return hashlib.sha256(mod.hook.read_bytes()).hexdigest()
+    """Hash of the hook's source and the module's _data/ files: install() reruns when it changes."""
+    h = hashlib.sha256(mod.hook.read_bytes())
+    data = mod.path / "_data"
+    for src in sorted(data.rglob("*")):
+        rel = src.relative_to(data)
+        if src.is_file() and not CACHE_DIRS.intersection(rel.parts):
+            h.update(rel.as_posix().encode("utf-8", "surrogateescape") + b"\0")
+            h.update(hashlib.sha256(src.read_bytes()).digest())
+    return h.hexdigest()
 
 
 def _environ() -> dict[str, str]:

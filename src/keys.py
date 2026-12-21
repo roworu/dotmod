@@ -1,15 +1,15 @@
 """age keys: a passphrase-protected post-quantum identity, recipients.txt, rekeying."""
 
-import os
-import re
-import secrets as rand
-import subprocess
-import sys
-import tempfile
-from pathlib import Path
+lazy import os
+lazy import re
+lazy import secrets as rand
+lazy import subprocess
+lazy import sys
+lazy import tempfile
+lazy from pathlib import Path
 
-from dotmod import secrets, ui
-from dotmod.config import Config, DotmodError
+lazy from dotmod import secrets, ui
+lazy from dotmod.config import Config, DotmodError
 
 PQ_RE = re.compile(r"age1pq1[0-9a-z]+")
 CLASSIC_RE = re.compile(r"age1[0-9a-z]{58}|age1[a-z0-9]+1[0-9a-z]+|ssh-(ed25519|rsa) \S+( .*)?")

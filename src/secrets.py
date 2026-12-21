@@ -1,16 +1,16 @@
 """Encrypt/decrypt the secrets file with age; plaintext only ever lives in memory
 (or in a temp file while editing)."""
 
-import functools
-import os
-import re
-import shutil
-import subprocess
-import sys
-import tempfile
-from pathlib import Path
+lazy import functools
+lazy import os
+lazy import re
+lazy import shutil
+lazy import subprocess
+lazy import sys
+lazy import tempfile
+lazy from pathlib import Path
 
-from dotmod.config import Config, DotmodError
+lazy from dotmod.config import Config, DotmodError
 
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 EDITOR = os.environ.get("VISUAL") or os.environ.get("EDITOR") or ("notepad" if sys.platform == "win32" else "nano")
