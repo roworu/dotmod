@@ -1,5 +1,9 @@
 # changelog
 
+## 0.2.3
+
+- a hook reruns when a file in its module's `_data/` is added, changed or removed; modules without `_data/` keep their hash, so their hooks don't rerun after the update
+
 ## 0.2.2
 
 - on a terminal a running hook shows one status line instead of its full output; the output is shown if the hook fails, or always with the new `-v`/`--verbose` flag

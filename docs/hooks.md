@@ -38,6 +38,9 @@ function. dotmod runs it from the repo.
 
 - `apply` runs `install()` when the hook is new, changed or failed last time. It must be safe to run
   again: there is no `uninstall()` in between.
+- Put files the hook reads in `modules/<name>/_data/`: they are not linked, and a change there runs
+  `install()` again. Other files in the module don't. A hook in `_<os>/` finds it at
+  `$DOTMOD_MODULE_DIR/../_data`.
 - `uninstall()` runs when you disable the module or run `remove`. If the module is gone from the
   repo, there is nothing to run, and dotmod only warns.
 - To run a hook again (say, for a new release): `dotmod hook <name> install`.
