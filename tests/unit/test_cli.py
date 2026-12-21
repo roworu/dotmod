@@ -51,7 +51,8 @@ def repo(repo):
 
 
 def test_apply_status_and_remove(repo, home, capsys):
-    assert dm(repo, "enable", "elsewhere") == 0
+    toml = repo / "dotmod.toml"
+    toml.write_text(toml.read_text().replace('["m"]', '["m", "elsewhere"]'))
     assert dm(repo, "plan") == 0
     out = capsys.readouterr().out
     assert "+ ~/.mrc" in out and "elsewhere skipped: only for plan9" in out and not (home / ".mrc").exists()
@@ -103,16 +104,6 @@ def test_force_reruns_hooks(repo, home, capsys):
     (home / "marker").unlink()
     assert dm(repo, "apply", "--yes", "--force") == 0
     assert (home / "marker").exists() and "1 unchanged file redone (--force)" in capsys.readouterr().out
-
-
-def test_enable_disable(repo, capsys):
-    assert dm(repo, "enable", "other") == 0
-    assert 'modules = ["m", "other"]' in (repo / "dotmod.toml").read_text()
-    assert dm(repo, "disable", "other") == 0
-    assert 'modules = ["m"]' in (repo / "dotmod.toml").read_text()
-    assert dm(repo, "enable", "nope") == "error: module 'nope' not found under modules/"
-    assert dm(repo, "--profile", "child", "disable", "m") == 0
-    assert "m stays enabled: the profile inherits it via extends" in capsys.readouterr().out
 
 
 def test_new_keys_doctor(repo, monkeypatch, capsys):

@@ -78,7 +78,7 @@ def test_plan_is_empty_after_apply(env):
 def test_plan_shows_removal_of_a_disabled_module(env):
     env.use("plain", "git")
     env.apply()
-    env.ok("disable", "git")
+    env.use("plain", name="without")
     r = env.ok("plan")
     assert r.has("-remove", ".gitconfig") and not r.has("-remove", ".config/plain/config")
 
@@ -86,7 +86,7 @@ def test_plan_shows_removal_of_a_disabled_module(env):
 def test_disabled_module_is_undone_on_apply(env):
     env.use("plain", "hooked")
     env.apply()
-    env.ok("disable", "hooked")
+    env.use("plain", name="without")
     env.apply()
     assert not (env.home / ".config/hooked").exists() and not (env.home / ".cache/hooked/marker").exists()
     assert env.is_link_to_repo(".config/plain/config", "plain")
@@ -96,7 +96,7 @@ def test_new_module_is_added_incrementally(env):
     env.use("plain")
     env.apply()
     before = (env.home / ".config/plain/config").lstat().st_mtime_ns
-    env.ok("enable", "git")
+    env.use("plain", "git", name="more")
     env.apply()
     assert env.is_link_to_repo(".gitconfig", "git")
     assert (env.home / ".config/plain/config").lstat().st_mtime_ns == before
@@ -105,10 +105,10 @@ def test_new_module_is_added_incrementally(env):
 def test_shared_dir_is_removed_with_the_last_module(env):
     env.use("plain", "scripts")
     env.apply()
-    env.ok("disable", "scripts")
+    env.use("plain", name="without")
     env.apply()
     assert (env.home / ".local/bin/plain-hi").is_symlink() and not (env.home / ".local/bin/one").exists()
-    env.ok("disable", "plain")
+    env.use(name="none")
     env.apply()
     assert not (env.home / ".local").exists()
 

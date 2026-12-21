@@ -6,7 +6,7 @@ import pytest
 
 from conftest import write
 from dotmod import config
-from dotmod.config import Config, DotmodError, edit_profile_modules, find_root, load
+from dotmod.config import Config, DotmodError, find_root, load
 
 
 def test_config_paths(cfg):
@@ -97,22 +97,3 @@ def test_load_rejects_bad_toml(repo):
     (repo / "dotmod.toml").write_text("[profiles\n")
     with pytest.raises(DotmodError, match="invalid dotmod.toml"):
         load(repo)
-
-
-@pytest.mark.parametrize("before, module, enable, after", [
-    ('[profiles.default]\nmodules = ["a", "b"]\n', "c", True, 'modules = ["a", "b", "c"]'),
-    ('[profiles.default]\nmodules = ["a", "b"]\n', "a", False, 'modules = ["b"]'),
-    ('[profiles.default]\nmodules = [\n  "a",\n  "b",\n]\n', "a", True, 'modules = ["b", "a"]'),
-    ('[profiles.default]\nfacts = {}\n', "a", True, 'modules = ["a"]'),
-])
-def test_edit_profile_modules(cfg, before, module, enable, after):
-    (cfg.root / "dotmod.toml").write_text(before + "\n[profiles.other]\nmodules = [\"z\"]\n")
-    edit_profile_modules(cfg, module, enable)
-    text = (cfg.root / "dotmod.toml").read_text()
-    assert after in text and 'modules = ["z"]' in text
-
-
-def test_edit_profile_modules_needs_the_profile_header(cfg):
-    cfg.profile = "missing"
-    with pytest.raises(DotmodError, match="'missing' not found"):
-        edit_profile_modules(cfg, "a", True)

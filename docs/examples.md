@@ -5,10 +5,9 @@ module per feature. To copy a module into your repo:
 
 ```
 curl -fsSL https://github.com/roworu/dotmod/archive/main.tar.gz | tar -xz -C ~/dotfiles/modules --strip-components=3 dotmod-main/examples/modules/tmux
-dotmod --repo ~/dotfiles enable tmux
 ```
 
-Replace `tmux` with any module below.
+Then add `"tmux"` to `modules` in your `dotmod.toml`. Replace `tmux` with any module below.
 
 ## tmux: plain files
 

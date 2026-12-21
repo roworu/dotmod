@@ -5,9 +5,16 @@ dotmod init ~/dotfiles          # save the printed passphrase
 cd ~/dotfiles
 dotmod new zsh
 cp ~/.zshrc modules/zsh/.zshrc  # a module mirrors $HOME
-dotmod enable zsh
-dotmod plan
 ```
+
+Add it to the profile in `dotmod.toml`:
+
+```toml
+[profiles.default]
+modules = ["example", "zsh"]
+```
+
+Then `dotmod plan` shows what would change:
 
 ```
 Files  1 to change

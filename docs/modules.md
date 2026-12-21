@@ -24,6 +24,8 @@ extends = "default"
 modules = ["alacritty"]
 ```
 
+To turn a module on or off, edit its profile's `modules` list and run `dotmod apply`.
+
 ## One machine only
 
 If `dotmod.local.toml` is next to `dotmod.toml`, its list replaces the profile's modules on this
@@ -35,9 +37,6 @@ modules = ["ssh"]
 
 Don't commit it: `init` adds it to `.gitignore`, in an older repo add it yourself. With `--profile`
 the file is ignored.
-
-`dotmod enable --local NAME` and `dotmod disable --local NAME` edit the list. If there is no file yet,
-`enable --local` starts with only that module, `disable --local` with the profile's modules without it.
 
 ## Files
 
