@@ -35,7 +35,7 @@ Run the same command again to update.
 dotmod init ~/dotfiles   # save the printed passphrase
 cd ~/dotfiles
 dotmod new zsh           # put your files in modules/zsh
-dotmod enable zsh
+$EDITOR dotmod.toml      # add "zsh" to modules
 dotmod plan
 dotmod apply
 ```

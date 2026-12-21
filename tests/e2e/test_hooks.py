@@ -86,7 +86,7 @@ def test_disabling_a_module_runs_its_uninstall(env):
     env.module("m", hook=hook("h"))
     env.use("m", "plain")
     env.apply()
-    env.ok("disable", "m")
+    env.use("plain", name="without")
     env.apply()
     assert not (env.home / ".cache/h").exists()
 

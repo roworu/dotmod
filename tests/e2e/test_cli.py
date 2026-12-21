@@ -5,7 +5,7 @@ import sys
 
 from conftest import counting_hook
 
-COMMANDS = ["init", "new", "enable", "disable", "plan", "apply", "status", "doctor", "remove",
+COMMANDS = ["init", "new", "plan", "apply", "status", "doctor", "remove",
             "keys", "secrets", "hook"]
 
 

@@ -63,14 +63,6 @@ def test_a_four_level_extends_chain_merges_base_first(env):
     assert {k for k in env.tree() if k.startswith(".m")} == {".m1", ".m2", ".m3", ".m4"}
 
 
-def test_disabling_an_inherited_module_either_works_or_says_why_not(env):
-    env.toml('[profiles.child]\nextends = "default"\nmodules = ["ghostty"]')
-    r = env.ok("disable", "plain", profile="child")
-    env.apply(profile="child")
-    still = linked(env, "plain", ".config/plain/config")
-    assert not still or "extends" in r.out.lower() or "inherit" in r.out.lower()
-
-
 def test_switching_profiles_undoes_only_what_the_new_one_lacks(env):
     env.apply(profile="laptop")
     assert (env.home / ".ssh/config").exists()

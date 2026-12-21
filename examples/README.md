@@ -14,9 +14,9 @@ python (`_hook.py`) and bash (`_hook.sh`); if both are there, `_hook.py` runs. T
 | `zsh` | a bigger hook: plugins and a PATH built from what exists |
 | `dotmod.toml` | profiles: which modules each machine gets |
 
-To use a module, download it into your own repo and enable it:
+To use a module, download it into your own repo and add its name to `modules` in
+`dotmod.toml`:
 
 ```
 curl -fsSL https://github.com/roworu/dotmod/archive/main.tar.gz | tar -xz -C ~/dotfiles/modules --strip-components=3 dotmod-main/examples/modules/tmux
-dotmod --repo ~/dotfiles enable tmux
 ```

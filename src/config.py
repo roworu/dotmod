@@ -1,7 +1,6 @@
 """Load dotmod.toml and locate the repo and the state dir."""
 
 lazy import os
-lazy import re
 lazy import socket
 lazy import sys
 lazy import tomllib
@@ -82,24 +81,6 @@ def _modules(chain: list[dict]) -> list[str]:
     return mods
 
 
-def edit_profile_modules(cfg: Config, module: str, enable: bool) -> None:
-    """Add/remove a module in the current profile's own `modules` list in dotmod.toml."""
-    path = cfg.root / CONFIG_NAME
-    text = path.read_text(encoding="utf-8")
-    header = re.search(rf"^\[profiles\.{re.escape(cfg.profile)}\][ \t]*$", text, re.M)
-    if not header:
-        raise DotmodError(f"profile {cfg.profile!r} not found in {CONFIG_NAME}")
-    end = re.search(r"^\[", text[header.end():], re.M)
-    stop = header.end() + end.start() if end else len(text)
-    body = text[header.end():stop]
-    line = re.search(r"^modules\s*=\s*\[(.*?)\]", body, re.M | re.S)
-    current = re.findall(r'"([^"]*)"', line.group(1)) if line else []
-    new = [m for m in current if m != module] + ([module] if enable else [])
-    rendered = "modules = [" + ", ".join(f'"{m}"' for m in new) + "]"
-    body = body.replace(line.group(0), rendered) if line else f"\n{rendered}{body}"
-    path.write_text(text[:header.end()] + body + text[stop:], encoding="utf-8")
-
-
 def _local_modules(root: Path) -> list[str] | None:
     """The `modules` list of dotmod.local.toml, None if there is no such file."""
     path = root / LOCAL_NAME
@@ -114,17 +95,6 @@ def _local_modules(root: Path) -> list[str] | None:
     if set(data) != {"modules"} or not isinstance(mods, list) or not all(isinstance(m, str) for m in mods):
         raise DotmodError(f'invalid {LOCAL_NAME}: it must hold only `modules = ["name", ...]`')
     return list(dict.fromkeys(mods))
-
-
-def edit_local_modules(cfg: Config, module: str, enable: bool) -> None:
-    """Add/remove a module in dotmod.local.toml; a new file starts empty, or for disable from the profile."""
-    path = cfg.root / LOCAL_NAME
-    text = path.read_text(encoding="utf-8") if cfg.local else "modules = []\n"
-    current = cfg.modules if cfg.local or not enable else []
-    new = [m for m in current if m != module] + ([module] if enable else [])
-    line = re.search(r"^modules\s*=\s*\[.*?\]", text, re.M | re.S)
-    rendered = "modules = [" + ", ".join(f'"{m}"' for m in new) + "]"
-    path.write_text(text[:line.start()] + rendered + text[line.end():], encoding="utf-8")
 
 
 def load(repo: Path | None = None, profile: str | None = None) -> Config:
