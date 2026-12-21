@@ -9,6 +9,7 @@ lazy from dataclasses import dataclass
 lazy from pathlib import Path
 
 CONFIG_NAME = "dotmod.toml"
+LOCAL_NAME = "dotmod.local.toml"  # this machine's own module list, not committed
 OS_NAMES = {"linux": "linux", "darwin": "macos", "win32": "windows"}
 
 
@@ -31,6 +32,7 @@ class Config:
     identity: Path = Path("identity.age")
     classic: bool = False
     profile: str = "default"
+    local: bool = False  # modules come from dotmod.local.toml, not the profile
 
     @property
     def modules_dir(self) -> Path:
@@ -98,19 +100,52 @@ def edit_profile_modules(cfg: Config, module: str, enable: bool) -> None:
     path.write_text(text[:header.end()] + body + text[stop:], encoding="utf-8")
 
 
+def _local_modules(root: Path) -> list[str] | None:
+    """The `modules` list of dotmod.local.toml, None if there is no such file."""
+    path = root / LOCAL_NAME
+    if not path.is_file():
+        return None
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise DotmodError(f"invalid {LOCAL_NAME}: {exc}") from None
+    mods = data.get("modules")
+    # strict: a typo read as an empty list would remove everything on the next apply
+    if set(data) != {"modules"} or not isinstance(mods, list) or not all(isinstance(m, str) for m in mods):
+        raise DotmodError(f'invalid {LOCAL_NAME}: it must hold only `modules = ["name", ...]`')
+    return list(dict.fromkeys(mods))
+
+
+def edit_local_modules(cfg: Config, module: str, enable: bool) -> None:
+    """Add/remove a module in dotmod.local.toml; a new file starts empty, or for disable from the profile."""
+    path = cfg.root / LOCAL_NAME
+    text = path.read_text(encoding="utf-8") if cfg.local else "modules = []\n"
+    current = cfg.modules if cfg.local or not enable else []
+    new = [m for m in current if m != module] + ([module] if enable else [])
+    line = re.search(r"^modules\s*=\s*\[.*?\]", text, re.M | re.S)
+    rendered = "modules = [" + ", ".join(f'"{m}"' for m in new) + "]"
+    path.write_text(text[:line.start()] + rendered + text[line.end():], encoding="utf-8")
+
+
 def load(repo: Path | None = None, profile: str | None = None) -> Config:
-    """Read dotmod.toml; profile defaults to the hostname's profile, else "default"."""
+    """Read dotmod.toml; profile defaults to the hostname's profile, else "default".
+
+    Without an explicit profile, the list in dotmod.local.toml replaces the profile's modules.
+    """
     root = repo.resolve() if repo else find_root(Path.cwd())
     try:
         data = tomllib.loads((root / CONFIG_NAME).read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
         raise DotmodError(f"invalid {CONFIG_NAME}: {exc}") from None
     profiles = data.get("profiles", {})
+    local = None
     if profile is None:
+        local = _local_modules(root)
         host = socket.gethostname()
         profile = host if host in profiles else "default"
     chain = _chain(profiles, profile)
-    cfg = Config(root=root, modules=_modules(chain), state_dir=state_dir(), profile=profile)
+    cfg = Config(root=root, modules=_modules(chain) if local is None else local, state_dir=state_dir(),
+                 profile=profile, local=local is not None)
 
     secrets = data.get("secrets", {})
     if "file" in secrets:

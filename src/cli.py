@@ -12,7 +12,7 @@ lazy from importlib.metadata import version
 lazy from pathlib import Path
 
 lazy from dotmod import hooks, keys, scaffold, secrets, ui
-lazy from dotmod.config import Config, DotmodError, edit_profile_modules, load
+lazy from dotmod.config import LOCAL_NAME, Config, DotmodError, edit_local_modules, edit_profile_modules, load
 lazy from dotmod.link import (Item, Plan, apply_files, desired_items, drift, make_plan, print_plan, pull,
                               read_state, unlink_all)
 lazy from dotmod.module import Module, load_module, resolve
@@ -191,7 +191,9 @@ def main() -> None:
     sub.add_parser("doctor", help="check age, python and required tools")
     sub.add_parser("remove", help="remove everything dotmod put in $HOME")
     for name in ("enable", "disable"):
-        sub.add_parser(name, help=f"{name} a module in the current profile").add_argument("module")
+        en = sub.add_parser(name, help=f"{name} a module in the current profile")
+        en.add_argument("module")
+        en.add_argument("--local", action="store_true", help=f"only on this machine, in {LOCAL_NAME}")
     k = sub.add_parser("keys", help="manage the age identity and recipients")
     k.add_argument("action", choices=["init", "show", "add-recipient", "rekey"])
     k.add_argument("recipient", nargs="?", help="age public key (add-recipient)")
@@ -219,9 +221,17 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
     if args.command in ("enable", "disable"):
         if args.command == "enable" and not (cfg.modules_dir / args.module).is_dir():
             raise DotmodError(f"module {args.module!r} not found under modules/")
+        if args.local:
+            if args.profile:
+                raise DotmodError(f"--local doesn't work with --profile, which ignores {LOCAL_NAME}")
+            edit_local_modules(cfg, args.module, args.command == "enable")
+            ui.ok(f"{args.command}d {args.module} in {LOCAL_NAME}")
+            return
         edit_profile_modules(cfg, args.module, args.command == "enable")
         ui.ok(f"{args.command}d {args.module} in profile {cfg.profile}")
-        if args.command == "disable" and args.module in load(args.repo, args.profile).modules:
+        if cfg.local:
+            ui.warn(f"no effect on this machine: {LOCAL_NAME} replaces the profile's modules")
+        elif args.command == "disable" and args.module in load(args.repo, args.profile).modules:
             ui.warn(f"{args.module} stays enabled: the profile inherits it via extends")
     elif args.command == "new":
         scaffold.new(cfg, args.module, args.hook)

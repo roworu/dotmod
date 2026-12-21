@@ -5,7 +5,7 @@ lazy import subprocess
 lazy from pathlib import Path
 
 lazy from dotmod import hooks, keys, secrets, ui
-lazy from dotmod.config import CONFIG_NAME, Config, DotmodError, load
+lazy from dotmod.config import CONFIG_NAME, LOCAL_NAME, Config, DotmodError, load
 lazy from dotmod.module import resolve
 
 DOTMOD_TOML = """\
@@ -45,7 +45,7 @@ def init(path: Path) -> None:
     example.mkdir(parents=True)
     (example / "config").write_text("# managed by dotmod\n", encoding="utf-8")
     (root / CONFIG_NAME).write_text(DOTMOD_TOML, encoding="utf-8")
-    (root / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+    (root / ".gitignore").write_text(f"__pycache__/\n{LOCAL_NAME}\n", encoding="utf-8")
     cfg = load(root, "default")
     if not cfg.identity.exists():
         keys.init(cfg)
