@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import shutil
 import tarfile
 import urllib.request
@@ -70,6 +71,10 @@ def install() -> None:
     ZSH.mkdir(exist_ok=True)
     write_paths()
     install_plugins()
+    if not os.environ.get("SHELL", "").endswith("/zsh"):
+        # Hook output is hidden on a terminal. A line in $DOTMOD_NOTES is shown at the end of apply.
+        with open(os.environ["DOTMOD_NOTES"], "a") as f:
+            f.write("zsh is not your login shell: run `chsh -s $(command -v zsh)`\n")
 
 
 def uninstall() -> None:

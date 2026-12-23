@@ -52,6 +52,7 @@ class Plan:
     conflicts: list[Item] = field(default_factory=list)
     hooks_install: list[str] = field(default_factory=list)
     hooks_uninstall: list[str] = field(default_factory=list)
+    hooks_every_apply: set[str] = field(default_factory=set)  # [hook] every_apply = true
 
     def empty(self) -> bool:
         return not (self.actions or self.hooks_uninstall or self.hooks_install)
@@ -179,10 +180,11 @@ def desired_items(cfg: Config, modules: list[Module], secrets: dict[str, str]) -
 # ---- plan ----------------------------------------------------------------------------------
 
 def make_plan(cfg: Config, items: dict[str, Item], hooks: dict[str, str], force: bool = False,
-              adopt: bool = False) -> Plan:
+              adopt: bool = False, every_apply: set[str] = frozenset()) -> Plan:
     """Diff desired files and hooks against $HOME and state; touches nothing.
 
-    hooks maps each enabled module with a hook to its source hash.
+    hooks maps each enabled module with a hook to its source hash; every_apply names the hooks
+    that run on every apply.
     """
     state = read_state(cfg)
     files = state["files"]
@@ -220,7 +222,8 @@ def make_plan(cfg: Config, items: dict[str, Item], hooks: dict[str, str], force:
             plan.conflicts.append(item)
 
     recorded = state["hooks"]
-    plan.hooks_install = [m for m, h in hooks.items() if force or recorded.get(m) != h]
+    plan.hooks_install = [m for m, h in hooks.items() if force or m in every_apply or recorded.get(m) != h]
+    plan.hooks_every_apply = set(every_apply)
     plan.hooks_uninstall = [m for m in recorded if m not in hooks]
     return plan
 
@@ -251,7 +254,7 @@ def print_plan(plan: Plan) -> None:
         for m in plan.hooks_uninstall:
             ui.row("-", m, "red", "uninstall")
         for m in plan.hooks_install:
-            ui.row("▸", m, "cyan", "install")
+            ui.row("▸", m, "cyan", "install, every apply" if m in plan.hooks_every_apply else "install")
     if plan.conflicts:
         ui.head("Conflicts", "exist and aren't dotmod's: `apply --adopt` takes them over")
         for item in plan.conflicts:

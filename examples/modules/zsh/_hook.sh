@@ -61,6 +61,10 @@ install() {
     mkdir -p "$ZSH_DIR"
     write_paths
     install_plugins
+    # Hook output is hidden on a terminal. A line in $DOTMOD_NOTES is shown at the end of apply.
+    if [[ "$SHELL" != */zsh ]]; then
+        echo "zsh is not your login shell: run \`chsh -s \$(command -v zsh)\`" >> "$DOTMOD_NOTES"
+    fi
 }
 
 uninstall() {

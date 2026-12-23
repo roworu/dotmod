@@ -1,12 +1,11 @@
 """init, new and doctor: scaffold a repo or module, check the setup."""
 
-lazy import shutil
 lazy import subprocess
 lazy from pathlib import Path
 
 lazy from dotmod import hooks, keys, secrets, ui
 lazy from dotmod.config import CONFIG_NAME, LOCAL_NAME, Config, DotmodError, load
-lazy from dotmod.module import resolve
+lazy from dotmod.module import missing_tools, resolve
 
 DOTMOD_TOML = """\
 [secrets]
@@ -63,7 +62,7 @@ def new(cfg: Config, name: str, hook: bool) -> None:
     if mod.exists():
         raise DotmodError(f"module {name!r} already exists")
     mod.mkdir(parents=True)
-    (mod / "module.toml").write_text(f'description = "{name}"\n', encoding="utf-8")
+    (mod / "module.toml").write_text(f'[module]\ndescription = "{name}"\n', encoding="utf-8")
     if hook:
         (mod / "_hook.py").write_text(HOOK_TEMPLATE.format(name=name), encoding="utf-8")
 
@@ -82,6 +81,5 @@ def doctor(cfg: Config) -> None:
     if any(m.hook for m in modules):
         ui.ok(f"python for hooks  {ui.paint(hooks.python(), 'dim')}")
     for mod in modules:
-        for tool in mod.meta.get("requires", []):
-            if not shutil.which(tool):
-                ui.warn(f"{mod.name} requires {tool}, not found")
+        for tool in missing_tools(mod):
+            ui.warn(f"{mod.name} requires {tool}, not found")

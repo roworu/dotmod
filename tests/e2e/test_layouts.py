@@ -61,7 +61,7 @@ def test_names_that_differ_only_by_case_are_two_files_on_linux(env):
 
 def test_empty_modules_are_harmless(env):
     env.module("empty")
-    env.module("tomlonly", toml="description = 'nothing'\n")
+    env.module("tomlonly", toml="[module]\ndescription = 'nothing'\n")
     env.use("empty", "tomlonly", "plain")
     env.apply()
     assert not env.ok("plan").plan()

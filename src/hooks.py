@@ -20,7 +20,7 @@ lazy from pathlib import Path
 lazy from dotmod import ui
 lazy from dotmod.config import Config, DotmodError
 lazy from dotmod.link import read_state, write_state
-lazy from dotmod.module import CACHE_DIRS, Module, load_module
+lazy from dotmod.module import CACHE_DIRS, Module, load_module, missing_tools
 
 # imports a hook file and calls install() or uninstall() (a missing uninstall() is a no-op);
 # an exception's traceback starts at the first frame in the hook file
@@ -171,6 +171,8 @@ def install(cfg: Config, mods: list[Module]) -> dict[str, str]:
     state = read_state(cfg)
     failed = {}
     for mod in mods:
+        for tool in missing_tools(mod):
+            ui.warn(f"{mod.name} requires {tool}, not found")
         state["hooks"][mod.name] = ""
         write_state(cfg, state)
         if why := run(cfg, mod, "install"):
@@ -189,10 +191,8 @@ def uninstall(cfg: Config, names: list[str]) -> dict[str, str]:
     state = read_state(cfg)
     failed = {}
     for name in reversed(names):
-        try:
-            mod = load_module(cfg, name)
-        except DotmodError:
-            mod = None
+        # only a module gone from the repo is skipped; a bad module.toml stops here, the hook stays recorded
+        mod = load_module(cfg, name) if (cfg.modules_dir / name).is_dir() else None
         if mod is None or mod.hook is None:
             ui.warn(f"{name}: hook is gone from the repo, nothing to undo")
         elif why := run(cfg, mod, "uninstall"):

@@ -35,26 +35,26 @@ def test_exclude_globs_skip_common_files(env):
     env.module(
         "m",
         {"keep": "1", "skip.log": "2", "d/skip.log": "3", "d/keep": "4"},
-        toml='exclude = ["*.log", "d/*.log"]\n',
+        toml='[files]\nexclude = ["*.log", "d/*.log"]\n',
     )
     env.use("m")
     env.apply()
     assert sorted(p for p, k in env.tree().items() if k != "dir") == ["d/keep", "keep"]
 
 
-def test_os_table_for_this_os_overrides_top_level_keys(env):
+def test_os_table_for_this_os_adds_to_lists(env):
     env.module(
         "m",
-        {"a": "1", "b": "2"},
-        toml='exclude = ["a"]\n[os.linux]\nexclude = ["b"]\n[os.macos]\nexclude = []\n',
+        {"a": "1", "b": "2", "c": "3"},
+        toml='[files]\nexclude = ["a"]\n[os.linux.files]\nexclude = ["b"]\n[os.macos.files]\nexclude = ["c"]\n',
     )
     env.use("m")
     env.apply()
-    assert (env.home / "a").is_symlink() and not (env.home / "b").exists()
+    assert (env.home / "c").is_symlink() and not (env.home / "a").exists() and not (env.home / "b").exists()
 
 
 def test_platform_mismatch_skips_the_module_with_a_note(env):
-    env.module("mac", {".macrc": "x"}, toml='platforms = ["macos"]\n', hook=hook("mac"))
+    env.module("mac", {".macrc": "x"}, toml='[module]\nos = ["macos"]\n', hook=hook("mac"))
     env.use("mac", "plain")
     plan = env.ok("plan")
     assert (
@@ -72,7 +72,7 @@ def test_platform_mismatch_skips_the_module_with_a_note(env):
 
 def test_requires_only_warns_in_doctor(env):
     env.module(
-        "needy", {".n": "x"}, toml='requires = ["definitely-not-installed-bin", "sh"]\n'
+        "needy", {".n": "x"}, toml='[deps]\ntools = ["definitely-not-installed-bin", "sh"]\n'
     )
     env.use("needy")
     assert env.apply().ok
@@ -96,18 +96,11 @@ def test_invalid_module_toml_names_the_module(env):
     assert "broken" in r.out and "module.toml" in r.out
 
 
-def test_unknown_module_toml_keys_are_ignored(env):
-    env.module(
-        "old",
-        {".o": "x"},
-        toml="live = true\nnetwork = true\ndepends = []\n",
-        hook=hook("old"),
-    )
+def test_unknown_module_toml_keys_are_refused(env):
+    env.module("old", {".o": "x"}, toml="live = true\n", hook=hook("old"))
     env.use("old")
-    env.apply()
-    assert (
-        env.is_link_to_repo(".o", "old") and (env.home / ".cache/old/marker").exists()
-    )
+    r = env.fail("apply", "--yes")
+    assert "module old: module.toml: unknown key 'live'" in r.out and env.tree() == {}
 
 
 def test_a_module_without_module_toml_mirrors_home(env):

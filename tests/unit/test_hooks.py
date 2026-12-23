@@ -35,6 +35,41 @@ def test_digest_follows_the_source(cfg):
     assert hooks.digest(m) != d
 
 
+def test_digest_follows_data_files(cfg):
+    m = mod(cfg)
+    d = hooks.digest(m)
+    write(m.path / "_data/__pycache__/x.pyc", "cache")
+    assert hooks.digest(m) == d  # tool caches don't count
+    write(m.path / "_data/list.txt", "a")
+    added = hooks.digest(m)
+    write(m.path / "_data/list.txt", "b")
+    changed = hooks.digest(m)
+    (m.path / "_data/list.txt").rename(m.path / "_data/other.txt")
+    renamed = hooks.digest(m)
+    (m.path / "_data/other.txt").unlink()
+    assert len({d, added, changed, renamed}) == 4 and hooks.digest(m) == d
+    write(m.path / ".linked", "x")
+    assert hooks.digest(m) == d  # files outside _data/ don't count
+
+
+def test_notes_are_collected_per_module(cfg, monkeypatch):
+    monkeypatch.setattr(hooks, "NOTES", [])
+    body = 'import os\ndef install():\n    open(os.environ["DOTMOD_NOTES"], "a").write("run chsh\\n\\n  \\nlog out\\n")\n'
+    assert hooks.run(cfg, mod(cfg, "py", body), "install") == ""
+    assert hooks.run(cfg, sh_mod(cfg, 'install() { echo "from bash" >> "$DOTMOD_NOTES"; }\n'), "install") == ""
+    assert hooks.run(cfg, mod(cfg, "quiet", "def install(): pass\n"), "install") == ""
+    assert hooks.NOTES == [("py", "run chsh"), ("py", "log out"), ("s", "from bash")]
+
+
+def test_install_warns_about_missing_tools_and_still_runs(cfg, home, capsys):
+    write(cfg.modules_dir / "m/module.toml", '[deps]\ntools = ["sh", "surely-missing-tool"]\n')
+    m = mod(cfg)
+    assert hooks.install(cfg, [m]) == {}
+    out = capsys.readouterr().out
+    assert "m requires surely-missing-tool, not found" in out and "requires sh" not in out
+    assert (home / "marker").exists()
+
+
 def test_run_shows_output_and_passes_the_env(cfg, home, capsys):
     m = mod(cfg)
     assert hooks.run(cfg, m, "install") == ""
@@ -138,3 +173,12 @@ def test_bash_hook_needs_bash(cfg, monkeypatch):
     monkeypatch.setattr(hooks.shutil, "which", lambda name: None)
     with pytest.raises(DotmodError, match="needs bash"):
         hooks.run(cfg, sh_mod(cfg), "install")
+
+
+def test_uninstall_stops_on_a_bad_module_toml_and_keeps_the_hook(cfg, home):
+    m = mod(cfg)
+    hooks.install(cfg, [m])
+    write(m.path / "module.toml", 'platforms = ["linux"]\n')
+    with pytest.raises(DotmodError, match="unknown key 'platforms'"):
+        hooks.uninstall(cfg, ["m"])
+    assert read_state(cfg)["hooks"] == {"m": hooks.digest(m)} and (home / "marker").exists()

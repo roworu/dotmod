@@ -1,5 +1,15 @@
 # changelog
 
+## 0.4.0
+
+- breaking: `module.toml` keys moved into tables: `description` and `platforms` (now `os`) go under `[module]`, `exclude` under `[files]`, `requires` (now `tools`) under `[deps]`; old top-level keys are refused. `[os.<os>]` overrides become `[os.<os>.<table>]`
+- an unknown table or key in `module.toml` is an error that names it, before anything changes; an uninstall is never skipped because of one
+- `[os.<os>.<table>]` and `[profile.<name>.<table>]` override one os or profile; lists add to the base list
+- `[module] profiles` skips a module in other profiles
+- `[hook] every_apply = true` runs the module's `install()` on every `apply`, for hooks that fetch the latest release; `apply` doesn't ask first when these hooks are all it would do
+- `[deps] modules` names modules that must be enabled too; their hooks run first
+- `[deps] tools` also warns in `apply` before the hook runs
+
 ## 0.3.1
 
 - `--version` prints to stdout again, so `$(dotmod --version)` works

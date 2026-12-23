@@ -49,14 +49,33 @@ replaces the common file with the same path.
 
 ## module.toml
 
-Every key is optional.
+Every table and key is optional.
 
 ```toml
+[module]
 description = "ghostty terminal"
-platforms = ["linux", "macos"]   # skipped elsewhere
-requires = ["ghostty"]           # `doctor` warns if missing
+os = ["linux", "macos"]          # skipped on other os
+profiles = ["workstation"]       # skipped in other profiles
+
+[files]
 exclude = ["*.log"]              # common files to skip
 
-[os.windows]                     # override any key on one os
-exclude = [".config/ghostty/*"]
+[hook]
+every_apply = true               # run install() on every apply, not only when the hook changes
+
+[deps]
+modules = ["fonts"]              # must be enabled too; their hooks run first
+tools = ["ghostty"]              # `doctor`, and `apply` before the hook, warn if missing
+
+[os.macos.files]                 # on one os
+exclude = [".config/ghostty/linux-only"]
+
+[profile.laptop.hook]            # in one profile
+every_apply = false
 ```
+
+`[os.<os>.<table>]` and `[profile.<name>.<table>]` change keys of that table: a list is added to
+the list above it, any other value replaces it. The profile tables come last.
+
+An unknown table or key, such as a typo or a key from an older dotmod, is an error: `apply`,
+`plan` and `doctor` name it and change nothing.

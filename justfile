@@ -1,5 +1,5 @@
 # the python that builds the release binaries, the same locally and in CI
-export UV_PYTHON := "3.15"
+export UV_PYTHON := trim(read(".python-version"))
 
 set positional-arguments
 

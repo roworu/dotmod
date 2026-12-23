@@ -1,3 +1,17 @@
+[module]
 description = "llama.cpp, built for this machine's gpu"
-platforms = ["linux", "macos"]
-requires = ["cmake"]
+os = ["linux", "macos"]
+profiles = ["workstation", "desktop", "macbook"]  # skipped on other machines
+
+[deps]
+modules = ["zsh"]        # puts ~/.local/bin, with llama-serve, on PATH
+tools = ["cmake"]
+
+[os.macos.deps]
+tools = ["xcrun"]        # xcode command line tools, for metal
+
+[profile.workstation.deps]
+tools = ["nvcc"]         # cuda toolkit
+
+[profile.desktop.deps]
+tools = ["hipconfig"]    # rocm

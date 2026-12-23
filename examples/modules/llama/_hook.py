@@ -14,13 +14,17 @@ DEST = Path.home() / ".local" / "share" / "llama.cpp"
 
 # The gpu of each machine, by profile name (DOTMOD_PROFILE). Metal is on by default on macos, so
 # "none" is enough there.
-GPU = {"workstation": "cuda"}.get(os.environ.get("DOTMOD_PROFILE", ""), "none")
-GPU_FLAGS = {"none": [], "cuda": ["-DGGML_CUDA=ON"], "vulkan": ["-DGGML_VULKAN=ON"]}
+GPU = {"workstation": "cuda", "desktop": "hip"}.get(os.environ.get("DOTMOD_PROFILE", ""), "none")
+GPU_FLAGS = {"none": [], "cuda": ["-DGGML_CUDA=ON"], "hip": ["-DGGML_HIP=ON"], "vulkan": ["-DGGML_VULKAN=ON"]}
 BINARIES = ["llama-server", "llama-cli"]
 
 
-def run(cmd: list) -> None:
-    subprocess.run([str(c) for c in cmd], check=True)
+def run(cmd: list, env: dict | None = None) -> None:
+    subprocess.run([str(c) for c in cmd], check=True, env=env)
+
+
+def hipconfig(flag: str) -> str:
+    return subprocess.run(["hipconfig", flag], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def latest_tag() -> str:
@@ -40,8 +44,12 @@ def install() -> None:
             top = tf.getnames()[0].split("/")[0]  # github drops a leading "v" from the tag here
             tf.extractall(work, filter="data")
         src, build = work / top, work / "build"
+        env = None
+        if GPU == "hip":  # rocm builds with its own clang
+            env = {**os.environ, "HIPCXX": f"{hipconfig('-l')}/clang", "HIP_PATH": hipconfig("-R")}
         run(["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=OFF",
-             "-DLLAMA_OPENSSL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", *GPU_FLAGS[GPU]])
+             "-DLLAMA_OPENSSL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", *GPU_FLAGS[GPU]],
+            env)
         run(["cmake", "--build", build, "-j", os.cpu_count() or 1, "--target", *BINARIES])
         DEST.mkdir(parents=True, exist_ok=True)
         for name in BINARIES:

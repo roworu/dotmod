@@ -35,7 +35,7 @@ def as_host(env):
     return set_host
 
 
-@pytest.mark.parametrize("host", ["MacBook-Pro.local", "WORKSTATION", "a.b.c", "box_1"])
+@pytest.mark.parametrize("host", ["MacBook-Pro.local", "WORKSTATION", "a.b.c", "box_1", "AB-CDE-0123"])
 def test_profile_named_after_an_unusual_hostname_is_picked(env, as_host, host):
     as_host(host)
     env.toml(f'[profiles."{host}"]\nmodules = ["plain"]')

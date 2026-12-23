@@ -1,0 +1,4 @@
+# schema key value, for `gsettings set`
+org.gnome.desktop.interface color-scheme 'prefer-dark'
+org.gnome.desktop.peripherals.keyboard repeat-interval 30
+org.gnome.mutter dynamic-workspaces false
