@@ -77,5 +77,20 @@ every_apply = false
 `[os.<os>.<table>]` and `[profile.<name>.<table>]` change keys of that table: a list is added to
 the list above it, any other value replaces it. The profile tables come last.
 
+A list can't be replaced, only added to. For a different list on each os, keep only what every os
+shares in the common table, and the rest in the os tables. Without a common list, each os gets
+exactly its own:
+
+```toml
+[deps]
+tools = ["git"]                        # every os
+
+[os.linux.deps]
+tools = ["cmake", "pkg-config", "c++"] # linux: git, cmake, pkg-config, c++
+
+[os.macos.deps]
+tools = ["uv", "make", "xcrun"]        # macos: git, uv, make, xcrun
+```
+
 An unknown table or key, such as a typo or a key from an older dotmod, is an error: `apply`,
 `plan` and `doctor` name it and change nothing.
