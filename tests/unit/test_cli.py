@@ -46,7 +46,7 @@ def repo(repo):
     write(repo / "modules/m/.mrc", "x")
     write(repo / "modules/m/_hook.py", HOOK)
     write(repo / "modules/other/.orc", "y")
-    write(repo / "modules/elsewhere/module.toml", 'platforms = ["plan9"]\n')
+    write(repo / "modules/elsewhere/module.toml", '[module]\nos = ["plan9"]\n')
     return repo
 
 
@@ -104,6 +104,33 @@ def test_force_reruns_hooks(repo, home, capsys):
     (home / "marker").unlink()
     assert dm(repo, "apply", "--yes", "--force") == 0
     assert (home / "marker").exists() and "1 unchanged file redone (--force)" in capsys.readouterr().out
+
+
+def test_every_apply_hook_reruns_without_asking(repo, home, monkeypatch, capsys):
+    write(repo / "modules/m/module.toml", "[hook]\nevery_apply = true\n")
+    assert dm(repo, "apply", "--yes") == 0
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("asked although only every_apply hooks run"))
+    (home / "marker").unlink()
+    capsys.readouterr()
+    assert dm(repo, "apply") == 0 and (home / "marker").exists()
+    out = capsys.readouterr().out
+    assert "▸ m  install, every apply" in out and "nothing to do" not in out
+    assert dm(repo, "plan") == 0 and "▸ m  install, every apply" in capsys.readouterr().out
+
+
+def test_every_apply_still_asks_when_files_change(repo, home, monkeypatch):
+    write(repo / "modules/m/module.toml", "[hook]\nevery_apply = true\n")
+    assert dm(repo, "apply", "--yes") == 0
+    write(repo / "modules/m/.new", "x")
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    assert dm(repo, "apply") == "aborted" and not (home / ".new").exists()
+
+
+def test_profile_table_turns_every_apply_off(repo, home, capsys):
+    write(repo / "modules/m/module.toml", "[hook]\nevery_apply = true\n[profile.child.hook]\nevery_apply = false\n")
+    assert dm(repo, "--profile", "child", "apply", "--yes") == 0
+    capsys.readouterr()
+    assert dm(repo, "--profile", "child", "apply", "--yes") == 0 and "nothing to do" in capsys.readouterr().out
 
 
 def test_new_keys_doctor(repo, monkeypatch, capsys):

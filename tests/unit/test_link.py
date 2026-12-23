@@ -278,6 +278,14 @@ def test_hook_plan(cfg, capsys):
     assert "Hooks" in out and "gone  uninstall" in out and "new  install" in out and "changed  install" in out
 
 
+def test_every_apply_hooks_are_always_planned(cfg, capsys):
+    write_state(cfg, {"files": {}, "hooks": {"live": "1", "same": "1"}})
+    plan = make_plan(cfg, {}, {"live": "1", "same": "1"}, every_apply={"live"})
+    assert plan.hooks_install == ["live"] and plan.hooks_every_apply == {"live"} and not plan.empty()
+    link.print_plan(plan)
+    assert "▸ live  install, every apply" in capsys.readouterr().out
+
+
 def test_print_plan_groups_by_module(home, capsys):
     item = Item(home / ".a", "render", Path("/s"), "zsh")
     link.print_plan(Plan([Action("render", home / ".a", item), Action("remove", home / ".old")],

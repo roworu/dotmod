@@ -6,6 +6,7 @@ DEST=~/.local/share/llama.cpp
 # "none" is enough there.
 case "$DOTMOD_PROFILE" in
     workstation) GPU=cuda ;;
+    desktop) GPU=hip ;;
     *) GPU=none ;;
 esac
 BINARIES=(llama-server llama-cli)
@@ -15,8 +16,11 @@ install() {
     case "$GPU" in
         none) flags=() ;;
         cuda) flags=(-DGGML_CUDA=ON) ;;
+        hip)  # rocm builds with its own clang
+            flags=(-DGGML_HIP=ON)
+            export HIPCXX="$(hipconfig -l)/clang" HIP_PATH="$(hipconfig -R)" ;;
         vulkan) flags=(-DGGML_VULKAN=ON) ;;
-        *) echo "unknown gpu '$GPU', use one of none, cuda, vulkan" >&2; return 1 ;;
+        *) echo "unknown gpu '$GPU', use one of none, cuda, hip, vulkan" >&2; return 1 ;;
     esac
     tag=$TAG
     if [ -z "$tag" ]; then

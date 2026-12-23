@@ -33,7 +33,7 @@ def test_init_keeps_an_existing_identity_and_skips_git(tmp_path, home, monkeypat
 def test_new(cfg):
     scaffold.new(cfg, "plain", False)
     scaffold.new(cfg, "hooked", True)
-    assert (cfg.modules_dir / "plain/module.toml").read_text() == 'description = "plain"\n'
+    assert (cfg.modules_dir / "plain/module.toml").read_text() == '[module]\ndescription = "plain"\n'
     assert not (cfg.modules_dir / "plain/_hook.py").exists()
     script = cfg.modules_dir / "hooked/_hook.py"
     assert "def install() -> None:" in script.read_text()
@@ -51,9 +51,9 @@ def doctored(cfg, monkeypatch, tmp_path):
 def test_doctor_reports_age_python_and_tools(doctored, monkeypatch, capsys):
     cfg = doctored
     cfg.classic = True
-    write(cfg.modules_dir / "a/module.toml", 'requires = ["sh", "surely-missing-tool"]\n')
+    write(cfg.modules_dir / "a/module.toml", '[deps]\ntools = ["sh", "surely-missing-tool"]\n')
     write(cfg.modules_dir / "a/_hook.py", "def install(): pass\n")
-    write(cfg.modules_dir / "b/module.toml", 'platforms = ["plan9"]\n')
+    write(cfg.modules_dir / "b/module.toml", '[module]\nos = ["plan9"]\n')
     cfg.modules = ["a", "b"]
     scaffold.doctor(cfg)
     out = capsys.readouterr().out

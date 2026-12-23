@@ -3,8 +3,14 @@ file = "secrets.env.age"
 recipients = "recipients.txt"
 
 [profiles.default]
-modules = ["tmux", "git", "ssh", "fonts", "zsh"]
+modules = ["tmux", "git", "ssh", "fonts", "zsh", "uv", "settings", "llama"]
 
-[profiles.workstation]
+# llama's module.toml picks the machines it runs on, so these only need a name
+[profiles.workstation]   # nvidia gpu
 extends = "default"
-modules = ["llama"]
+
+[profiles.desktop]       # amd gpu
+extends = "default"
+
+[profiles.macbook]       # apple gpu
+extends = "default"

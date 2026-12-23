@@ -89,7 +89,8 @@ def _plan(cfg: Config, force: bool = False, adopt: bool = False) -> tuple[Plan, 
         ui.row("·", note, "dim")
     items = desired_items(cfg, modules, secrets.decrypt(cfg))
     with_hook = {m.name: m for m in modules if m.hook}
-    p = make_plan(cfg, items, {n: hooks.digest(m) for n, m in with_hook.items()}, force, adopt)
+    every_apply = {n for n, m in with_hook.items() if m.meta["hook"].get("every_apply")}
+    p = make_plan(cfg, items, {n: hooks.digest(m) for n, m in with_hook.items()}, force, adopt, every_apply)
     print()
     return p, items, with_hook
 
@@ -117,7 +118,9 @@ def apply(cfg: Config, yes: bool, force: bool = False, adopt: bool = False) -> N
         ui.ok("nothing to do")
         return
     print_plan(p)
-    if not yes:
+    # don't ask on every apply just for hooks that run on every apply
+    routine = not (p.actions or p.hooks_uninstall) and set(p.hooks_install) <= p.hooks_every_apply
+    if not yes and not routine:
         try:
             answer = input(f"\n{ui.paint('Apply?', 'bold')} [Y/n] ")
         except EOFError:

@@ -1,0 +1,9 @@
+[module]
+description = "uv, kept at its latest release"
+os = ["linux", "macos"]
+
+[hook]
+every_apply = true       # `uv self update` on every apply
+
+[deps]
+tools = ["curl"]

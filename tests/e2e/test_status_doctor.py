@@ -49,7 +49,7 @@ def test_doctor_is_green_for_a_healthy_repo(env):
 
 
 def test_doctor_warns_about_missing_required_tools(env):
-    env.module("needy", {".n": "x"}, toml='requires = ["no-such-tool-xyz"]\n')
+    env.module("needy", {".n": "x"}, toml='[deps]\ntools = ["no-such-tool-xyz"]\n')
     env.use("needy")
     r = env.ok("doctor")
     assert "no-such-tool-xyz" in r.out and "needy" in r.out

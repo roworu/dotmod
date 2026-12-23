@@ -7,7 +7,7 @@
 | `plain` | symlinks, nested dirs, executable file, `README.md` never linked |
 | `hooked` | `_hook.py` never linked, plain `install()`/`uninstall()` round trip |
 | `templated` | `{{KEY}}` rendered copy, unknown placeholder kept as is (`vendored.js`) |
-| `ghostty` | `module.toml` with `[os.windows] exclude`, `_<os>/` files over the common `.config/ghostty/config` |
+| `ghostty` | `module.toml` with `[os.windows.files] exclude`, `_<os>/` files over the common `.config/ghostty/config` |
 | `ssh` | `{{KEY}}` placeholder in `~/.ssh/config` |
 | `git` / `git_windows` | same files in two modules (enable one or the other): `[includeIf]` driven by `{{WORK_DIR}}`, case-insensitive variant. Both ship `~/.config/git/work` with `{{WORK_EMAIL}}` |
 | `zsh` | hook with helper `PARTS` run in order by `install()`, reversed by `uninstall()`. Hook output (`~/.zsh_paths`, `~/.zsh/plugins.zsh`) is not in the state |

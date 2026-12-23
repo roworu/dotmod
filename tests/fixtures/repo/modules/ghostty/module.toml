@@ -1,6 +1,9 @@
+[module]
 description = "ghostty terminal"
-platforms = ["linux", "macos", "windows"]
-requires = ["ghostty"]
+os = ["linux", "macos", "windows"]
 
-[os.windows]
+[deps]
+tools = ["ghostty"]
+
+[os.windows.files]
 exclude = [".config/ghostty/*"]

@@ -43,7 +43,9 @@ function. dotmod runs it from the repo.
   `$DOTMOD_MODULE_DIR/../_data`.
 - `uninstall()` runs when you disable the module or run `remove`. If the module is gone from the
   repo, there is nothing to run, and dotmod only warns.
-- To run a hook again (say, for a new release): `dotmod hook <name> install`.
+- To run a hook again (say, for a new release): `dotmod hook <name> install`. For a hook that
+  fetches "latest" things, set `every_apply = true` under `[hook]` in `module.toml`: `apply` then runs
+  `install()` every time, and doesn't ask first if nothing else changed.
 - `_<os>/_hook.py` (or `.sh`) replaces the common hook on that os. If a folder has both, `_hook.py`
   wins.
 - Environment: `DOTMOD_MODULE_DIR` (the hook's folder) and `DOTMOD_PROFILE`, for per-machine choices.

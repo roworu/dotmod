@@ -1,0 +1,4 @@
+# domain key type value, for `defaults write`
+com.apple.dock autohide -bool true
+com.apple.finder AppleShowAllFiles -bool true
+NSGlobalDomain KeyRepeat -int 2

@@ -1,8 +1,8 @@
 # A hook is a file named _hook.py with two plain functions.
-#   install()   runs on `dotmod apply`. It makes the change.
-#   uninstall() runs on `dotmod remove`, and before install() runs again after a change.
-#               It must undo exactly what install() did.
-# dotmod checks that uninstall() removes every path install() created.
+#   install()   runs on `dotmod apply` when the hook is new or changed. It must be safe to run
+#               again: there is no uninstall() in between.
+#   uninstall() runs on `dotmod remove`, or when you take the module out of your profile.
+#               It must undo what install() did.
 
 import hashlib
 import io

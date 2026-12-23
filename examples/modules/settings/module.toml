@@ -1,0 +1,6 @@
+[module]
+description = "desktop settings: defaults on macos, gsettings on linux"
+os = ["linux", "macos"]
+
+[os.linux.deps]
+tools = ["gsettings"]

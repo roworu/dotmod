@@ -1,0 +1,2 @@
+[files]
+exclude = ["docs/*"]     # notes for you, like README.md
