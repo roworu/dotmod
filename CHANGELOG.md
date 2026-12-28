@@ -1,5 +1,9 @@
 # changelog
 
+## 0.4.1
+
+- a `$DOTMOD_NOTES` line that starts with 4 spaces is shown as code: indented, in its own color, without the module name
+
 ## 0.4.0
 
 - breaking: `module.toml` keys moved into tables: `description` and `platforms` (now `os`) go under `[module]`, `exclude` under `[files]`, `requires` (now `tools`) under `[deps]`; old top-level keys are refused. `[os.<os>]` overrides become `[os.<os>.<table>]`
