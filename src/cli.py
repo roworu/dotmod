@@ -159,7 +159,10 @@ def report(failed: dict[str, str], again: str) -> None:
         print()
         ui.head("Notes")
         for name, line in hooks.NOTES:
-            ui.row("!", f"{name}: {line}", "yellow")
+            if line.startswith("    "):  # code, as in markdown: a command to copy, so no mark or name
+                print("      " + ui.paint(line[4:], "cyan"), flush=True)
+            else:
+                ui.row("!", f"{name}: {line}", "yellow")
     if failed:
         n = len(failed)
         print()
